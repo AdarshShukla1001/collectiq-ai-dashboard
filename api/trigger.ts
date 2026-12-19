@@ -133,6 +133,8 @@ export default async function handler(
       .update({
         call_status: 'initiated',
 
+        started_at: new Date().toISOString(),
+
         bolna_call_id:
           bolnaData.execution_id,
       })

@@ -18,6 +18,9 @@ export function DashboardPage() {
   const navigate = useNavigate();
   const [metrics, setMetrics] = useState({
     totalCalls: 0,
+    callsToday: 0,
+    completedToday: 0,
+    inProgressCalls: 0,
     completedCalls: 0,
     ptpCount: 0,
     ptpAmount: 0,
@@ -95,8 +98,8 @@ export function DashboardPage() {
       <div className="grid grid-cols-4 gap-4">
         <MetricCard
           label="Total Calls Today"
-          value={metrics.totalCalls.toString()}
-          delta={`${metrics.completedCalls} completed`}
+          value={metrics.callsToday.toString()}
+          delta={`${metrics.completedToday} completed`}
           deltaPositive={true}
           icon={Phone}
           loading={loading}
@@ -120,7 +123,7 @@ export function DashboardPage() {
         <MetricCard
           label="Connect Rate"
           value={`${metrics.connectRate}%`}
-          delta={`${metrics.totalCalls - metrics.completedCalls} pending`}
+          delta={`${metrics.inProgressCalls} in progress`}
           deltaPositive={metrics.connectRate > 50}
           icon={BarChart3}
           loading={loading}

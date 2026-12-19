@@ -122,6 +122,8 @@ export function UploadPage() {
       loan_account: row.loan_account,
       overdue_amount: row.overdue_amount,
       due_date: row.due_date,
+      language: row.language,
+      bucket: row.bucket,
       call_status: 'queued',
     }));
 

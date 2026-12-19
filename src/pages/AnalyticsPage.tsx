@@ -14,6 +14,9 @@ import type { Campaign } from '@/types';
 export function AnalyticsPage() {
   const [metrics, setMetrics] = useState({
     totalCalls: 0,
+    callsToday: 0,
+    completedToday: 0,
+    inProgressCalls: 0,
     completedCalls: 0,
     ptpCount: 0,
     ptpAmount: 0,
@@ -95,7 +98,7 @@ export function AnalyticsPage() {
         <MetricCard
           label="Connect Rate"
           value={`${metrics.connectRate}%`}
-          delta={`${metrics.totalCalls - metrics.completedCalls} pending`}
+          delta={`${metrics.inProgressCalls} in progress`}
           deltaPositive={metrics.connectRate > 50}
           icon={BarChart3}
           loading={loading}

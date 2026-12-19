@@ -141,6 +141,8 @@ import type {
               ).toLocaleString('en-IN')}`,
             
               due_date: call.due_date,
+
+              language: call.language || 'hinglish',
             },
           }),
         }
@@ -171,6 +173,7 @@ import type {
         .update({
           bolna_call_id: bolnaCallId,
           call_status: 'initiated',
+          started_at: new Date().toISOString(),
         })
         .eq('id', call.id)
   

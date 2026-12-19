@@ -273,12 +273,16 @@ Called by the Bolna engine on call termination. Requires the shared secret in an
 {
   "id": "bolna-execution-uuid-12345",
   "status": "completed",
-  "outcome": "ptp_confirmed",
   "transcript": "Agent: Namaste Rajesh ji, aapka ₹45,000 ka loan outstanding hai...\nBorrower: Haan, main parso pay kar dunga.",
   "summary": "Borrower committed to pay ₹45,000 on 2026-05-22.",
-  "ptp_amount": 45000,
-  "ptp_date": "2026-05-22",
-  "conversation_duration": 45
+  "conversation_duration": 45,
+  "extracted_data": {
+    "Collections": {
+      "call_outcome": { "objective": "PTP_Confirmed", "status": "completed" },
+      "ptp_date": { "subjective": "2026-05-22", "status": "completed" },
+      "ptp_amount": { "subjective": "45000", "status": "completed" }
+    }
+  }
 }
 ```
 

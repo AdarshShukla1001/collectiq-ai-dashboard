@@ -163,11 +163,21 @@ export async function insertBorrowers(
 
 // Call operations
 
-// The UI uses status/outcome; the database columns are call_status/call_outcome.
-function statusFields(row: any): Pick<Call, 'status' | 'outcome'> {
+// The UI uses status/outcome and a nested borrower; the database row is flat.
+function toCallWithBorrower(row: any): CallWithBorrower {
   return {
+    ...row,
     status: row.call_status === 'initiated' ? 'calling' : row.call_status,
     outcome: row.call_outcome,
+    borrower: {
+      name: row.borrower_name,
+      phone: row.phone_number,
+      loan_account: row.loan_account,
+      overdue_amount: row.overdue_amount,
+      due_date: row.due_date,
+      language: row.language,
+      bucket: row.bucket,
+    },
   };
 }
 
@@ -188,67 +198,37 @@ export async function createCalls(
 }
 
 export async function fetchCalls(
-  campaignId?: string,
-  filters?: {
-    outcome?: string;
-    status?: string;
-    search?: string;
-  }
+  campaignId: string
 ): Promise<CallWithBorrower[]> {
-  let query = supabase
+  const { data, error } = await supabase
     .from('calls')
-    .select('*');
-
-  if (campaignId) {
-    query = query.eq('campaign_id', campaignId);
-  }
-
-  if (filters?.outcome && filters.outcome !== 'all') {
-    query = query.eq('call_outcome', filters.outcome);
-  }
-
-  if (filters?.status && filters.status !== 'all') {
-    // 'initiated' calls are shown as Calling
-    query = query.in(
-      'call_status',
-      filters.status === 'calling' ? ['initiated', 'calling'] : [filters.status]
-    );
-  }
-
-  const { data, error } = await query.order('created_at', {
-    ascending: true,
-  });
+    .select('*')
+    .eq('campaign_id', campaignId)
+    .order('created_at', { ascending: true });
 
   if (error) {
     console.error('Error fetching calls:', error);
     return [];
   }
 
-  let calls = (data || []).map((call: any) => ({
-    ...call,
-    ...statusFields(call),
+  return (data || []).map(toCallWithBorrower);
+}
 
-    borrower: {
-      name: call.borrower_name,
-      phone: call.phone_number,
-      loan_account: call.loan_account,
-      overdue_amount: call.overdue_amount,
-      due_date: call.due_date,
-    },
-  }));
+/** Narrows loaded calls for display; totals should use the full list. */
+export function filterCalls(
+  calls: CallWithBorrower[],
+  filters: { outcome: string; status: string; search: string }
+): CallWithBorrower[] {
+  const search = filters.search.trim().toLowerCase();
 
-  // Client-side search
-  if (filters?.search) {
-    const search = filters.search.toLowerCase();
-
-    calls = calls.filter(
-      (call: CallWithBorrower) =>
-        call.borrower?.name?.toLowerCase().includes(search) ||
-        call.borrower?.phone?.includes(search)
-    );
-  }
-
-  return calls;
+  return calls.filter(
+    (call) =>
+      (filters.outcome === 'all' || call.outcome === filters.outcome) &&
+      (filters.status === 'all' || call.status === filters.status) &&
+      (!search ||
+        call.borrower.name.toLowerCase().includes(search) ||
+        call.borrower.phone.includes(search))
+  );
 }
 
 export async function fetchCall(
@@ -265,18 +245,7 @@ export async function fetchCall(
     return null;
   }
 
-  return {
-    ...data,
-    ...statusFields(data),
-
-    borrower: {
-      name: data.borrower_name,
-      phone: data.phone_number,
-      loan_account: data.loan_account,
-      overdue_amount: data.overdue_amount,
-      due_date: data.due_date,
-    },
-  };
+  return toCallWithBorrower(data);
 }
 
 export async function updateCallStatus(
@@ -315,63 +284,52 @@ export async function fetchCampaignMetrics(
 
 export async function fetchDashboardMetrics(): Promise<{
   totalCalls: number;
+  callsToday: number;
+  completedToday: number;
   completedCalls: number;
+  inProgressCalls: number;
   ptpCount: number;
   ptpAmount: number;
   connectRate: number;
   ptpRate: number;
 }> {
-  const { data: calls, error } = await supabase
+  const { data, error } = await supabase
     .from('calls')
     .select('*');
 
-  if (error || !calls) {
-    return {
-      totalCalls: 0,
-      completedCalls: 0,
-      ptpCount: 0,
-      ptpAmount: 0,
-      connectRate: 0,
-      ptpRate: 0,
-    };
-  }
+  // Uploaded borrowers stay queued until dialled, so they are not calls yet.
+  const calls = error || !data
+    ? []
+    : data.filter((c: any) => c.call_status !== 'queued');
+
+  const isCompleted = (c: any) => c.call_status === 'completed';
+  const today = new Date().toDateString();
+  const callsToday = calls.filter(
+    (c: any) => c.started_at && new Date(c.started_at).toDateString() === today
+  );
+  const ptpCalls = calls.filter((c: any) => c.call_outcome === 'ptp_confirmed');
 
   const totalCalls = calls.length;
-
-  const completedCalls = calls.filter(
-    (c: any) => c.call_status === 'completed'
-  ).length;
-
-  const ptpCount = calls.filter(
-    (c: any) => c.call_outcome && c.call_outcome.toLowerCase() === 'ptp_confirmed'
-  ).length;
-
-  const ptpAmount = calls
-    .filter(
-      (c: any) => c.call_outcome && c.call_outcome.toLowerCase() === 'ptp_confirmed'
-    )
-    .reduce(
-      (sum: number, c: any) => sum + (c.ptp_amount || 0),
-      0
-    );
-
-  const connectRate =
-    totalCalls > 0
-      ? Math.round((completedCalls / totalCalls) * 100)
-      : 0;
-
-  const ptpRate =
-    completedCalls > 0
-      ? Math.round((ptpCount / completedCalls) * 100)
-      : 0;
+  const completedCalls = calls.filter(isCompleted).length;
+  const ptpCount = ptpCalls.length;
 
   return {
     totalCalls,
+    callsToday: callsToday.length,
+    completedToday: callsToday.filter(isCompleted).length,
     completedCalls,
+    inProgressCalls: calls.filter((c: any) =>
+      ['initiated', 'calling'].includes(c.call_status)
+    ).length,
     ptpCount,
-    ptpAmount,
-    connectRate,
-    ptpRate,
+    ptpAmount: ptpCalls.reduce(
+      (sum: number, c: any) => sum + (c.ptp_amount || 0),
+      0
+    ),
+    connectRate:
+      totalCalls > 0 ? Math.round((completedCalls / totalCalls) * 100) : 0,
+    ptpRate:
+      completedCalls > 0 ? Math.round((ptpCount / completedCalls) * 100) : 0,
   };
 }
 
@@ -380,7 +338,8 @@ export async function fetchCallVolumeByHour(): Promise<
 > {
   const { data: calls, error } = await supabase
     .from('calls')
-    .select('created_at');
+    .select('started_at')
+    .not('started_at', 'is', null);
 
   if (error || !calls) {
     return [];
@@ -397,8 +356,8 @@ export async function fetchCallVolumeByHour(): Promise<
   }
 
   calls.forEach((call: any) => {
-    if (call.created_at) {
-      const date = new Date(call.created_at);
+    if (call.started_at) {
+      const date = new Date(call.started_at);
 
       const hour24 = date.getHours();
 
@@ -426,7 +385,7 @@ export async function fetchOutcomeBreakdown(): Promise<
 > {
   const { data: calls, error } = await supabase
     .from('calls')
-    .select('call_outcome');
+    .select('call_status, call_outcome');
 
   if (error || !calls) {
     return [];
@@ -443,6 +402,7 @@ export async function fetchOutcomeBreakdown(): Promise<
     ESCALATE: '#A78BFA',
     no_answer: '#4E5464',
     failed: '#FF4757',
+    unclear: '#8A8F9E',
   };
 
   const outcomeLabels: Record<string, string> = {
@@ -456,13 +416,16 @@ export async function fetchOutcomeBreakdown(): Promise<
     ESCALATE: 'Escalated',
     no_answer: 'No Answer',
     failed: 'Failed',
+    unclear: 'Unclear',
   };
 
   const counts: Record<string, number> = {};
 
   calls.forEach((call: any) => {
-    const outcome =
-      call.call_outcome || 'no_answer';
+    // Queued and in-progress calls have no outcome yet.
+    if (!call.call_outcome && call.call_status !== 'completed') return;
+
+    const outcome = call.call_outcome || 'unclear';
 
     counts[outcome] =
       (counts[outcome] || 0) + 1;

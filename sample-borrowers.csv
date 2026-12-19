@@ -1,0 +1,6 @@
+name,phone,loan_account,overdue_amount,due_date,language,bucket
+Test Borrower One,1000000001,TEST-LN-001,45000,2026-11-15,hindi,31-60
+Test Borrower Two,1000000002,TEST-LN-002,18500,2026-12-05,english,0-30
+Test Borrower Three,1000000003,TEST-LN-003,125000,2026-09-28,hindi,61-90
+Test Borrower Four,1000000004,TEST-LN-004,67000,2026-11-05,english,31-60
+Test Borrower Five,1000000005,TEST-LN-005,230000,2026-08-10,hinglish,90+

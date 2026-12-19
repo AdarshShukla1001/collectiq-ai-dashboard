@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js';
 import fs from 'fs';
 import path from 'path';
 import { hasWebhookSecret } from '../_lib/auth.js';
+import { readExtractions } from '../_lib/extractions.js';
 
 if (!process.env.SUPABASE_URL) {
   const cwd = process.cwd();
@@ -54,8 +55,6 @@ const FINAL_STATUSES: Record<string, 'completed' | 'no_answer' | 'failed'> = {
   'balance-low': 'failed',
 };
 
-const OUTCOMES = ['ptp_confirmed', 'disputed', 'callback_requested', 'escalate', 'no_answer', 'failed'];
-
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method !== 'POST') {
     return res.status(405).json({
@@ -81,7 +80,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       return res.status(200).json({ success: true, ignored: true });
     }
 
-    const outcome = String(body.outcome || '').toLowerCase();
+    const { outcome, ptpDate, ptpAmount } = readExtractions(body.extracted_data);
     const duration = Math.round(Number(body.conversation_duration) || 0);
 
     const { error } = await supabase
@@ -89,15 +88,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
       .update({
         call_status: callStatus,
         // Stays empty unless a recognised outcome is sent; never guessed.
-        call_outcome: OUTCOMES.includes(outcome)
-          ? outcome
-          : callStatus === 'completed'
-            ? null
-            : callStatus,
+        call_outcome: outcome ?? (callStatus === 'completed' ? null : callStatus),
         transcript: body.transcript || '',
         summary: body.summary || '',
-        ptp_amount: body.ptp_amount || null,
-        ptp_date: body.ptp_date || null,
+        ptp_amount: ptpAmount,
+        ptp_date: ptpDate,
         duration_seconds: duration,
       })
       .eq('bolna_call_id', body.id);

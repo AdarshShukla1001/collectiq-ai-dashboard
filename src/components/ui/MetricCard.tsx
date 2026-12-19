@@ -92,7 +92,9 @@ export function MetricCard({ label, value, delta, deltaPositive, icon: Icon, loa
       className="rounded-lg p-5 relative overflow-hidden"
       style={{
         backgroundColor: '#111318',
-        border: '1px solid #242830',
+        borderTop: '1px solid #242830',
+        borderRight: '1px solid #242830',
+        borderBottom: '1px solid #242830',
         borderLeft: delta
           ? `3px solid ${deltaPositive ? '#00E5A0' : '#FF4757'}`
           : '1px solid #242830',

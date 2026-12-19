@@ -1,7 +1,7 @@
 
 /* eslint-disable react-hooks/set-state-in-effect */
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { useEffect, useState, useRef, useCallback } from 'react';
+import { useEffect, useMemo, useState, useRef, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { ArrowLeft, Play, Pause, Download, Search, Phone, Edit2, Check, X, TrendingUp, AlertCircle } from 'lucide-react';
 import { MetricCard } from '@/components/ui/MetricCard';
@@ -10,6 +10,7 @@ import { StatusChip } from '@/components/ui/StatusChip';
 import {
   fetchCampaign,
   fetchCalls,
+  filterCalls,
   fetchCampaignMetrics,
   updateCampaignStatus,
   updateCampaignName,
@@ -18,6 +19,13 @@ import {
 } from '@/lib/supabase';
 import { formatDate } from '@/lib/utils';
 import type { Campaign, CallWithBorrower, CampaignMetrics } from '@/types';
+
+// Campaigns this tab is dialling. Outlives the page, so leaving and coming back
+// cannot start a second run that calls the same people again.
+const diallingCampaigns = new Set<string>();
+
+// Give up on a run when calls keep failing, e.g. the Bolna balance ran out.
+const MAX_FAILURES_IN_A_ROW = 3;
 
 export function CampaignDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -50,14 +58,16 @@ export function CampaignDetailPage() {
     setLoading(true);
     const [campaignData, callsData, metricsData] = await Promise.all([
       fetchCampaign(id),
-      fetchCalls(id, filters),
+      fetchCalls(id),
       fetchCampaignMetrics(id),
     ]);
     setCampaign(campaignData);
     setCalls(callsData);
     setMetrics(metricsData);
     setLoading(false);
-  }, [id, filters]);
+  }, [id]);
+
+  const visibleCalls = useMemo(() => filterCalls(calls, filters), [calls, filters]);
 
   useEffect(() => {
     loadData();
@@ -102,38 +112,75 @@ export function CampaignDetailPage() {
 
   const handleRunCampaign = async () => {
     if (!campaign || campaign.status === 'completed') return;
+    if (diallingCampaigns.has(campaign.id)) {
+      showToast('Still finishing the last call, try again in a moment');
+      return;
+    }
+    const queuedCalls = calls.filter((c) => c.status === 'queued');
+    if (queuedCalls.length === 0) {
+      showToast('No queued accounts to call');
+      return;
+    }
+
+    diallingCampaigns.add(campaign.id);
     setIsRunning(true);
-    const queuedCalls = calls.filter((c) => c.status === 'queued').slice(0, 5);
     let started = 0;
+    let failuresInARow = 0;
     let lastError = '';
-    for (const call of queuedCalls) {
-      // The server places the call and records its status; results arrive by webhook.
-      const result = await triggerCall(call.id);
-      if (result.success) started += 1;
-      else lastError = result.error || 'Could not start the call';
+    let paused = false;
+    try {
+      if (!(await updateCampaignStatus(campaign.id, 'running'))) {
+        showToast('Could not start the campaign');
+        return;
+      }
+      setCampaign({ ...campaign, status: 'running' });
+
+      for (const call of queuedCalls) {
+        // Read the saved status each time, so Pause works from any tab.
+        const latest = await fetchCampaign(campaign.id);
+        if (latest?.status !== 'running') {
+          paused = true;
+          break;
+        }
+        // The server places the call and records its status; results arrive by webhook.
+        const result = await triggerCall(call.id);
+        if (result.success) {
+          started += 1;
+          failuresInARow = 0;
+        } else {
+          lastError = result.error || 'Could not start the call';
+          failuresInARow += 1;
+          if (failuresInARow >= MAX_FAILURES_IN_A_ROW) break;
+        }
+      }
+
+      // Nothing is being called, so offer Run again instead of Pause.
+      if (started === 0 && !paused) {
+        await updateCampaignStatus(campaign.id, campaign.status);
+      }
+      const summary = `${paused ? 'Paused: started' : 'Started'} ${started} of ${queuedCalls.length} calls`;
+      showToast(lastError ? `${summary}: ${lastError}` : summary);
+    } finally {
+      diallingCampaigns.delete(campaign.id);
+      setIsRunning(false);
+      loadData();
     }
-    if (started > 0) {
-      await updateCampaignStatus(campaign.id, 'running');
-    }
-    setIsRunning(false);
-    const summary = queuedCalls.length === 0
-      ? 'No queued accounts to call'
-      : `Started ${started} of ${queuedCalls.length} calls`;
-    showToast(lastError ? `${summary}: ${lastError}` : summary);
-    loadData();
   };
 
   const handlePauseCampaign = async () => {
     if (!campaign) return;
-    await updateCampaignStatus(campaign.id, 'paused');
+    if (!(await updateCampaignStatus(campaign.id, 'paused'))) {
+      showToast('Could not pause the campaign');
+      return;
+    }
     setCampaign({ ...campaign, status: 'paused' });
-    showToast('Campaign paused');
+    showToast('Paused. Calls already placed will finish.');
   };
 
   const handleExport = () => {
-    if (calls.length === 0) return;
+    if (visibleCalls.length === 0) return;
     const headers = ['Name', 'Phone', 'Loan Account', 'Overdue', 'Bucket', 'Language', 'Status', 'Outcome', 'PTP Date', 'PTP Amount', 'Duration'];
-    const rows = calls.map((call) => [
+    const rows = visibleCalls.map((call) => [
       call.borrower?.name || '', call.borrower?.phone || '', call.borrower?.loan_account || '',
       String(call.borrower?.overdue_amount || ''), call.borrower?.bucket || '', call.borrower?.language || '',
       call.status, call.outcome || '', call.ptp_date || '', String(call.ptp_amount || ''), String(call.duration_seconds || ''),
@@ -276,7 +323,7 @@ export function CampaignDetailPage() {
       </div>
 
       {/* Call Queue Table */}
-      <CallTable calls={calls} loading={loading} />
+      <CallTable calls={visibleCalls} loading={loading} />
     </div>
   );
 }
