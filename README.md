@@ -2,64 +2,96 @@
 
 # 📞 CollectIQ
 
-### AI-Powered Voice Collections Dashboard for Modern Lenders
+### An AI assistant for your business calls
 
-*Orchestrate automated outbound calling campaigns, monitor live telemetry, and recover outstanding dues — at scale.*
-
-<br/>
-
-[![React 19](https://img.shields.io/badge/React-19-61DAFB.svg?style=flat-square&logo=react&logoColor=black)](https://react.dev)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6.svg?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![Vite](https://img.shields.io/badge/Vite-v7-646CFF.svg?style=flat-square&logo=vite&logoColor=white)](https://vite.dev)
-[![Tailwind CSS](https://img.shields.io/badge/Tailwind_CSS-v3-06B6D4.svg?style=flat-square&logo=tailwind-css&logoColor=white)](https://tailwindcss.com/)
-[![Supabase](https://img.shields.io/badge/Supabase-Realtime_DB-3ECF8E.svg?style=flat-square&logo=supabase&logoColor=white)](https://supabase.com/)
-[![Vercel](https://img.shields.io/badge/Vercel-Serverless-000000.svg?style=flat-square&logo=vercel&logoColor=white)](https://vercel.com/)
-[![Bolna AI](https://img.shields.io/badge/Bolna_AI-Voice_Agents-F97316.svg?style=flat-square)](https://bolna.ai/)
-[![License](https://img.shields.io/badge/License-Proprietary-red.svg?style=flat-square)](#license)
+It answers the phone, calls people for you, and tells you what needs a decision.<br/>
+Built for founders and lenders, in **English**, **Hindi** and **Hinglish**.
 
 <br/>
 
-[Overview](#overview) · [Architecture](#architecture) · [Features](#features) · [Tech Stack](#tech-stack) · [Database Schema](#database-schema) · [API Reference](#api-reference) · [Setup](#setup) · [Roadmap](#roadmap)
+[![React 19](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?style=flat-square&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![Vite](https://img.shields.io/badge/Vite-7-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vite.dev)
+[![Supabase](https://img.shields.io/badge/Supabase-Realtime-3ECF8E?style=flat-square&logo=supabase&logoColor=white)](https://supabase.com/)
+[![Vercel](https://img.shields.io/badge/Vercel-Functions-000000?style=flat-square&logo=vercel&logoColor=white)](https://vercel.com/)
+[![Bolna AI](https://img.shields.io/badge/Bolna_AI-Voice_agents-F97316?style=flat-square)](https://bolna.ai/)
 
 <br/>
 
-![CollectIQ Dashboard Preview](dashboard_preview.png)
-*Live operations control center — real-time dialing metrics, campaign management, hourly call volume, and outcome streams.*
+<a href="docs/demo/collectiq-demo.mp4">
+  <img src="docs/demo/preview.gif" width="880" alt="CollectIQ demo: a customer calls about a late order, the assistant suggests calling the supplier, and the answer comes back after one approval" />
+</a>
+
+### [▶ Watch the full demo](docs/demo/collectiq-demo.mp4)
+
+1 min 49 s, with voice and subtitles · [Subtitle file](docs/demo/collectiq-demo.srt)
+
+<sub>Recorded in the real app with sample data. The people are made up and the voices are computer-made.</sub>
+
+<br/>
+
+[What it does](#what-it-does) · [Screens](#screens) · [Try it](#try-it-in-two-minutes) · [How it works](#how-it-works) · [Setup](#setup) · [API](#api-reference) · [Roadmap](#roadmap)
 
 </div>
 
 ---
 
-## Overview
+## What it does
 
-**CollectIQ** is an enterprise-grade collections intelligence platform built for NBFCs, fintechs, and digital lenders. It replaces manual dialer workflows with a fully automated, AI-driven voice calling engine — orchestrated through [Bolna AI](https://bolna.ai/) — and surfaces every metric, transcript, and outcome in a live, event-driven dashboard.
-
-Collections managers upload a borrower CSV, launch a campaign, and watch the system work: AI agents dial borrowers, conduct natural conversations in English, Hindi, or Hinglish, classify outcomes, and stream results back to the dashboard in real time via Supabase WebSockets.
-
-**Core value proposition:**
-
-| Without CollectIQ | With CollectIQ |
+| | |
 |---|---|
-| Manual dialer queues, agent fatigue | Fully automated AI voice campaigns |
-| Delayed outcome reporting | Sub-second real-time telemetry via WebSockets |
-| Inconsistent call scripts | Structured, multilingual AI dialogue |
-| Scattered call logs | Unified transcript + sentiment + PTP tracking |
-| No audit trail | Immutable outcome records in PostgreSQL |
+| ☎️ **Answers your phone** | Finds out who is calling, what they want and how urgent it is, and ends spam calls politely |
+| ✅ **Suggests the next step** | Turns each call into tasks, draft replies, payments and meetings. It calls someone only after you approve |
+| 📣 **Runs campaigns** | Loan reminders, lead calls and feedback questions, with unanswered calls tried again |
+| 🧾 **Tracks complaints** | Each one gets a deadline, and the customer can be called to check that it is solved |
+| 🎯 **Sorts new leads** | Asks what they need and marks them hot, warm or cold |
+| 💸 **Follows every loan** | Shows what is due, promised, disputed or paid, and flags broken promises |
+
+## Screens
+
+<table>
+  <tr>
+    <td width="50%"><img src="docs/demo/today.jpg" alt="Today screen with a summary, suggested calls and payments" /><br/><b>Today</b>: what happened and what needs you</td>
+    <td width="50%"><img src="docs/demo/campaign.jpg" alt="A loan reminder campaign while it is running" /><br/><b>Campaigns</b>: each call, live</td>
+  </tr>
+  <tr>
+    <td width="50%"><img src="docs/demo/leads.jpg" alt="Leads board with hot and cold leads" /><br/><b>Leads</b>: from new to won</td>
+    <td width="50%"><img src="docs/demo/dashboard.jpg" alt="Dashboard with call volume and outcomes" /><br/><b>Dashboard</b>: calls, promises and outcomes</td>
+  </tr>
+</table>
+
+## Try it in two minutes
+
+No accounts, no keys, and no phone rings. You need Node.js 20 or newer.
+
+```bash
+git clone https://github.com/AdarshShukla1001/collectiq-ai-dashboard.git
+cd collectiq-ai-dashboard
+npm install
+npm run dev
+```
+
+Open <http://localhost:3000>. Without any keys the app starts with sample data. Once it is connected to Supabase, choose **Look around with sample data** on the sign-in page instead.
 
 ---
 
-## Founder Assistant
+## How it works
 
-An AI assistant that makes and answers calls for a founder, then turns each call into payments, drafts, tasks and meetings. The plan behind it is in [docs/PLAN.md](docs/PLAN.md).
+```mermaid
+flowchart LR
+    You([You]) -->|approve a call or<br/>start a campaign| App[React app]
+    App --> API[Vercel functions]
+    API -->|place the call| Bolna[Bolna voice agents]
+    Bolna <-->|talk| Person([Customer, supplier<br/>or borrower])
+    Bolna -->|transcript and result| Hook[Webhook]
+    Hook --> DB[(Supabase)]
+    DB -->|live updates| App
+```
 
-| Screen | What it is for |
-|---|---|
-| **Today** | A short summary, steps waiting for approval, payments, drafts, tasks and meetings |
-| **Calls** | Every assistant call with its answer and transcript. **New call** starts one |
-| **Contacts** | People, their details and past calls |
-| **Collections** | The existing dashboard, campaigns, upload and analytics |
-
-**Try it without calling anyone:** choose **Show sample data** in the sidebar, or **Look around with sample data** on the sign-in page. Nothing is saved and no phone rings.
+1. You approve a suggested call, start a campaign, or someone calls you.
+2. A Bolna voice agent has the conversation.
+3. When the call ends, Bolna sends the transcript and result to the webhook.
+4. The result is saved in Supabase, and the open app updates by itself.
 
 Three Bolna agents share one webhook, which tells them apart by `agent_id`:
 
@@ -69,116 +101,24 @@ Three Bolna agents share one webhook, which tells them apart by `agent_id`:
 | Founder Assistant - Errand | `BOLNA_ERRAND_AGENT_ID` | Calls someone with a goal and up to three questions |
 | Founder Assistant - Front Desk | `BOLNA_FRONT_DESK_AGENT_ID` | Answers incoming calls |
 
-In Bolna, each agent needs the webhook URL and the `x-webhook-secret` header. To let the front desk recognise callers, choose **Use your internal APIs** as its inbound data source, with the URL `https://<your-app>/api/inbound-context` and `INBOUND_CONTEXT_TOKEN` as the bearer token.
+In Bolna, each agent needs the webhook URL and the `x-webhook-secret` header. To let the front desk recognise callers, choose **Use your internal APIs** as its inbound data source, with the URL `https://<your-app>/api/inbound-context` and `INBOUND_CONTEXT_TOKEN` as the bearer token. The steps are in [Bolna and schedule setup](docs/BOLNA_SETUP.md).
+
+### Built with
+
+| Layer | Technology |
+|---|---|
+| App | React 19, TypeScript, Vite, Tailwind CSS, Recharts |
+| Server | Vercel serverless functions |
+| Database and live updates | Supabase (PostgreSQL and Realtime) |
+| Voice calls | Bolna AI |
+| Tests | Vitest and PGlite |
 
 ---
 
-## Architecture
-
-CollectIQ is built on an event-driven, serverless architecture. Supabase acts as both the relational data store (PostgreSQL) and the real-time messaging layer (WAL replication over WebSockets), eliminating polling entirely.
-
-```mermaid
-graph TD
-    A[Collections Manager] -- 1. Upload Borrower CSV --> B[React Dashboard]
-    B -- 2. Insert Records --> C[(Supabase PostgreSQL)]
-    A -- 3. Launch Campaign --> B
-    B -- 4. POST /api/calls --> D[Vercel Serverless Function]
-    D -- 5. Trigger Voice Dial --> E[Bolna Voice AI Engine]
-    E -- 6. Outbound Call --> F[Borrower Mobile]
-    F -- 7. Live Conversation --> E
-    E -- 8. Return Call ID --> D
-    D -- 9. Update Status → initiated --> C
-    F -- 10. Call Ends --> E
-    E -- 11. POST /api/webhook/bolna --> G[Vercel Webhook Handler]
-    G -- 12. Write Status, Transcript & Outcomes --> C
-    C -- 13. Realtime Broadcast via WebSocket --> B
-    B -- 14. Animate Live Telemetry --> A
-
-    style C fill:#10B981,stroke:#333,stroke-width:2px,color:#fff
-    style E fill:#F97316,stroke:#333,stroke-width:2px,color:#fff
-    style D fill:#6366F1,stroke:#333,stroke-width:2px,color:#fff
-    style G fill:#6366F1,stroke:#333,stroke-width:2px,color:#fff
-```
-
-**Design principle:** no leg of this pipeline polls. Campaign dispatch is event-triggered, outcome ingestion is webhook-driven, and UI updates ride PostgreSQL's write-ahead log directly to the browser — so the dashboard reflects reality within milliseconds of a call ending, not on the next refresh cycle.
-
-### End-to-End Lifecycle
-
-| Step | Actor | Action |
-|------|-------|--------|
-| **1. List Upload** | Manager | Uploads `.csv` of delinquent accounts. CollectIQ fuzzy-maps columns and stages a `draft` campaign. |
-| **2. Campaign Launch** | Manager | Clicks "Run Campaign." Status transitions to `running`. |
-| **3. AI Dispatch** | Serverless | Vercel functions rate-limit and sequentially dispatch call instructions to Bolna with borrower context. |
-| **4. AI Dialogue** | Bolna Agent | Dials borrower, executes a multilingual collection script, classifies the outcome. |
-| **5. Webhook Ingestion** | Bolna → Vercel | On hang-up, Bolna POSTs call stats, outcome, sentiment, and full transcript to `/api/webhook/bolna`. |
-| **6. Realtime Broadcast** | Supabase | PostgreSQL WAL delta is broadcast over WebSocket. React UI updates without a single poll. |
-
----
-
-## Features
-
-<details open>
-<summary><strong>🚀 Live Campaign Control Center</strong></summary>
-<br/>
-
-Launch, pause, and monitor automated outbound voice campaigns in real time. Visual status chips reflect the campaign state machine (`draft → running → paused → completed`) with instant UI transitions backed by Supabase Realtime.
-</details>
+## Database schema
 
 <details>
-<summary><strong>📊 Real-Time Operations Dashboard</strong></summary>
-<br/>
-
-Live-ticking KPI cards for PTP Rate, Connection Rate, Total PTP Amount, and Call Volume. Hourly call volume bar charts and outcome distribution pie charts update in real time via WebSocket deltas — no refresh required.
-</details>
-
-<details>
-<summary><strong>💬 Conversational Deep-Dives</strong></summary>
-<br/>
-
-Full speech-to-text transcript viewer for every completed call. Structural markers highlight PTP agreements, disputes, escalation triggers, and callback requests. AI-generated summaries and sentiment scores (`cooperative / neutral / frustrated`) are surfaced alongside raw dialogue.
-</details>
-
-<details>
-<summary><strong>📁 Smart CSV Importer</strong></summary>
-<br/>
-
-Drag-and-drop upload zone with a fuzzy column-matching engine. Automatically maps non-standard headers (`mobile`, `contact`, `borrower_name`, etc.) to the canonical schema. Renders a structured preview table before ingestion so managers can validate data before committing.
-</details>
-
-<details>
-<summary><strong>🌐 Multilingual Voice Scripts</strong></summary>
-<br/>
-
-Bolna AI agents execute collection scripts in **English**, **Hindi**, and **Hinglish** — selectable per borrower row in the CSV. Language context is injected at call dispatch time.
-</details>
-
-<details>
-<summary><strong>🎨 Premium Dark-Mode UI</strong></summary>
-<br/>
-
-Glassmorphism panels, emerald-and-violet accent palette, custom Recharts visualizations, and smooth CSS animations. Typography uses *Outfit* for headings and *Fira Code* for telemetry numerics.
-</details>
-
----
-
-## Tech Stack
-
-| Layer | Technology | Role |
-|-------|-----------|------|
-| **UI Framework** | React 19 + TypeScript 5.x | Strictly typed component tree with concurrent rendering |
-| **Build Toolchain** | Vite v7 | Sub-second HMR, optimized production bundles |
-| **Styling** | Tailwind CSS v3 + CSS Variables | Utility-first dark-theme design system |
-| **Serverless Backend** | Vercel Serverless Functions | Secure API proxy, call dispatch, webhook ingestion |
-| **Database & Realtime** | Supabase (PostgreSQL + WebSockets) | Relational storage + WAL-based live event streaming |
-| **CSV Parsing** | PapaParse | High-throughput client-side CSV processing |
-| **Charts** | Recharts | Responsive SVG visualizations for time-series and categorical data |
-| **Icons** | Lucide React | Consistent vector iconography |
-| **Fonts** | Google Fonts (Outfit + Fira Code) | Typographic hierarchy for UI and telemetry |
-| **Voice AI** | Bolna AI | Outbound voice agent orchestration and NLP outcome classification |
-
----
-
-## Database Schema
+<summary><b>Show the main tables</b></summary>
 
 Hosted on Supabase PostgreSQL. Uses foreign-key constraints, check constraints for state validation, and a materialized view for sub-millisecond KPI aggregation.
 
@@ -229,9 +169,11 @@ The founder assistant has its own tables: `contacts`, `assistant_calls` (one row
 
 The schema lives in `supabase/migrations`. Apply it with `npx supabase db push --remote` (preview with `--dry-run`). Only signed-in users can read or change campaign and call data.
 
+</details>
+
 ---
 
-## API Reference
+## API reference
 
 All endpoints are Vercel Serverless Functions. Server-side keys (`BOLNA_API_KEY`, `SUPABASE_SERVICE_ROLE_KEY`) are never exposed to the client bundle.
 
@@ -303,18 +245,16 @@ Called by the Bolna engine on call termination. Requires the shared secret in an
 
 ---
 
-## Outcome Classification
+## Loan call outcomes
 
-The Bolna AI classifies every call into one of six outcome codes based on NLP analysis of the conversation:
-
-| Code | Label | Description | System Action |
-|------|-------|-------------|---------------|
-| `ptp_confirmed` | ✅ PTP Confirmed | Borrower acknowledges dues and commits to a payment date | Updates PTP projection metrics; queues SMS/WhatsApp reminder |
-| `disputed` | ⚠️ Disputed | Borrower disputes the amount, claims prior payment, or denies the loan | Flags account; pauses calling loop; alerts compliance team |
-| `callback_requested` | 🔁 Callback | Borrower requests a call at a different time | Reschedules dialer to preferred window |
-| `escalate` | 🔺 Escalated | Highly emotional speech, complex query, or refusal to engage | Routes file to a human collections specialist |
-| `no_answer` | 📵 No Answer | Phone rings out, busy, or switched off | Applies cool-down period before retry |
-| `failed` | ❌ Failed | Technical dialing error or network failure | Logs error; queues immediate failover recovery |
+| Outcome | Meaning | What happens next |
+|---|---|---|
+| ✅ `ptp_confirmed` | They promised to pay on a date | The loan shows the promised date and amount |
+| ⚠️ `disputed` | They say the loan or the amount is wrong | A complaint opens, and reminder calls stop until it is solved |
+| 🔁 `callback_requested` | They asked for a call at another time | Shown on the call and the dashboard |
+| 🔺 `escalate` | A person should take over | Shown on the call and the dashboard |
+| 📵 `no_answer` | Nobody picked up | Tried up to three times, two hours apart |
+| ❌ `failed` | The call could not be placed | The error is saved with the call |
 
 ---
 
@@ -333,8 +273,8 @@ The Bolna AI classifies every call into one of six outcome codes based on NLP an
 ### 1. Clone and Install
 
 ```bash
-git clone https://github.com/your-username/collectiq-dashboard.git
-cd collectiq-dashboard/app
+git clone https://github.com/AdarshShukla1001/collectiq-ai-dashboard.git
+cd collectiq-ai-dashboard
 npm install
 ```
 
@@ -344,11 +284,11 @@ npm install
 2. Preview with `npx supabase db push --remote --dry-run`, then run it without `--dry-run`
 3. Create your sign-in user in the Supabase dashboard under **Authentication → Users**
 
-This creates the `campaigns` and `calls` tables, the `campaign_metrics` view, RLS policies, and enables the Realtime replication filter on both tables.
+This creates the tables, the `campaign_metrics` view and the access rules, and turns on live updates.
 
 ### 3. Configure Environment Variables
 
-Create `.env.local` inside `app/` with the following:
+Copy `.env.local.example` to `.env.local` and fill it in:
 
 ```env
 # ── Supabase (browser-safe, Vite-prefixed) ──────────────────────────────────
@@ -366,6 +306,9 @@ BOLNA_WEBHOOK_SECRET=your-shared-webhook-secret-token
 BOLNA_ERRAND_AGENT_ID=your-errand-agent-uuid
 BOLNA_FRONT_DESK_AGENT_ID=your-front-desk-agent-uuid
 INBOUND_CONTEXT_TOKEN=a-long-random-value
+
+# ── Scheduled campaign check ────────────────────────────────────────────────
+CRON_SECRET=another-long-random-value
 ```
 
 > [!WARNING]
@@ -408,9 +351,9 @@ In the same **Webhook Configuration** card, turn on **Add headers** and add `x-w
 
 ---
 
-## CSV Upload Format
+## CSV upload format
 
-CollectIQ's fuzzy column-matching engine accepts non-standard headers and maps them automatically. Column order does not matter.
+Columns are matched by name, so common alternatives work and the order does not matter.
 
 **Template:**
 ```csv
@@ -438,37 +381,26 @@ Sneha Gupta,9876512345,LN2024004,67000,2026-11-05,english,31-60
 | Feature | Description | Status |
 |---------|-------------|--------|
 | **Immutable Audit Ledger** | SHA-256 hash-chained consent log per NBFC regulatory guidelines. Exportable as certified PDFs for RBI audits with 7-year retention. | Planned |
-| **Auto Retry Engine** | Configurable retry schedules (max 3 attempts, exponential backoff) restricted to compliant calling hours (9 AM – 7 PM). | Planned |
 | **WhatsApp PTP Confirmations** | Auto-sends a WhatsApp message with payment gateway link immediately after a successful PTP call. | Planned |
 | **Role-Based Access Control** | Granular permissions for managers, supervisors, and auditors with Supabase Auth integration. | Planned |
 | **Campaign Analytics Export** | One-click PDF/Excel export of campaign performance reports for management review. | Planned |
 
 ---
 
-## Project Structure
+## Project structure
 
 ```
-collectiq-dashboard/
-├── app/                        # React frontend + Vercel project root
-│   ├── api/                    # Vercel Serverless Functions
-│   │   ├── calls.ts            # Campaign dispatch endpoint
-│   │   └── webhook/
-│   │       └── bolna.ts        # Inbound webhook handler
-│   ├── src/
-│   │   ├── components/         # UI components (Dashboard, CampaignCard, TranscriptViewer, etc.)
-│   │   ├── hooks/              # Custom React hooks (useRealtimeCampaigns, useCallMetrics, etc.)
-│   │   ├── lib/                # Supabase client, API helpers, CSV parser
-│   │   ├── types/              # TypeScript interfaces and enums
-│   │   └── main.tsx            # Application entry point
-│   ├── public/
-│   ├── .env.local              # Local environment variables (gitignored)
-│   ├── vite.config.ts
-│   └── package.json
-├── supabase/
-│   ├── config.jsonc            # Hosted project settings (auth)
-│   └── migrations/             # PostgreSQL schema, views, and RLS policies
-├── dashboard_preview.png
-└── README.md
+collectiq-ai-dashboard/
+├── api/             # Vercel functions: calls, campaigns, cases, loans, webhook, cron
+│   └── _lib/        # Shared server rules
+├── src/
+│   ├── pages/       # One file per screen
+│   ├── components/  # Interface parts
+│   ├── hooks/       # Live data and actions
+│   └── lib/         # Supabase client, sample data, CSV reading
+├── supabase/        # Database migrations and settings
+├── tests/           # Vitest tests
+└── docs/            # Plans, Bolna setup and the demo video
 ```
 
 ---
@@ -489,7 +421,7 @@ All rights reserved. © 2026 CollectIQ. Unauthorized copying, distribution, modi
 
 <div align="center">
 
-Built with precision for the collections teams that move fast and recover faster.
+It makes the calls. You make the decisions.
 
 **[⬆ Back to top](#-collectiq)**
 
