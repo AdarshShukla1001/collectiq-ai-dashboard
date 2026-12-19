@@ -18,11 +18,11 @@ Built for founders and lenders, in **English**, **Hindi** and **Hinglish**.
 
 <br/>
 
-<a href="docs/demo/collectiq-demo.mp4">
+<a href="https://cdn.jsdelivr.net/gh/AdarshShukla1001/collectiq-ai-dashboard@main/docs/demo/collectiq-demo.mp4">
   <img src="docs/demo/preview.gif" width="880" alt="CollectIQ demo: a customer calls about a late order, the assistant suggests calling the supplier, and the answer comes back after one approval" />
 </a>
 
-### [▶ Watch the full demo](docs/demo/collectiq-demo.mp4)
+### [▶ Watch the full demo](https://cdn.jsdelivr.net/gh/AdarshShukla1001/collectiq-ai-dashboard@main/docs/demo/collectiq-demo.mp4)
 
 1 min 49 s, with voice and subtitles · [Subtitle file](docs/demo/collectiq-demo.srt)
 
