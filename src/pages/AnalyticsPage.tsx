@@ -1,52 +1,12 @@
-import { useEffect, useState } from 'react';
 import { BarChart3, TrendingUp, IndianRupee, Phone } from 'lucide-react';
 import { MetricCard } from '@/components/ui/MetricCard';
 import { CallVolumeBar } from '@/components/charts/CallVolumeBar';
 import { OutcomeDonut } from '@/components/charts/OutcomeDonut';
-import {
-  fetchDashboardMetrics,
-  fetchCallVolumeByHour,
-  fetchOutcomeBreakdown,
-  fetchCampaigns,
-} from '@/lib/supabase';
-import type { Campaign } from '@/types';
+import { LoadProblem } from '@/components/LoadProblem';
+import { useLoanStats } from '@/hooks/use-loan-stats';
 
 export function AnalyticsPage() {
-  const [metrics, setMetrics] = useState({
-    totalCalls: 0,
-    callsToday: 0,
-    completedToday: 0,
-    inProgressCalls: 0,
-    completedCalls: 0,
-    ptpCount: 0,
-    ptpAmount: 0,
-    connectRate: 0,
-    ptpRate: 0,
-  });
-  const [volumeData, setVolumeData] = useState<{ hour: string; count: number }[]>([]);
-  const [outcomeData, setOutcomeData] = useState<{ name: string; value: number; color: string }[]>([]);
-  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    async function loadData() {
-      setLoading(true);
-      const [dashboardMetrics, volume, outcomes, campaignList] = await Promise.all([
-        fetchDashboardMetrics(),
-        fetchCallVolumeByHour(),
-        fetchOutcomeBreakdown(),
-        fetchCampaigns(),
-      ]);
-
-      setMetrics(dashboardMetrics);
-      setVolumeData(volume);
-      setOutcomeData(outcomes);
-      setCampaigns(campaignList);
-      setLoading(false);
-    }
-
-    loadData();
-  }, []);
+  const { stats: metrics, campaigns, loading, failed } = useLoanStats();
 
   return (
     <div className="space-y-6">
@@ -65,6 +25,8 @@ export function AnalyticsPage() {
           Deep dive into your collections performance
         </p>
       </div>
+
+      {failed && <LoadProblem />}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -108,10 +70,10 @@ export function AnalyticsPage() {
       {/* Charts */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
         <div className="lg:col-span-3">
-          <CallVolumeBar data={volumeData} loading={loading} />
+          <CallVolumeBar data={metrics.byHour} loading={loading} />
         </div>
         <div className="lg:col-span-2">
-          <OutcomeDonut data={outcomeData} loading={loading} />
+          <OutcomeDonut data={metrics.outcomes} loading={loading} />
         </div>
       </div>
 

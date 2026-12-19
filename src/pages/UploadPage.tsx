@@ -1,100 +1,53 @@
 import { useState, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import Papa from 'papaparse';
 import { Upload, AlertCircle, ArrowLeft, FileSpreadsheet, Check } from 'lucide-react';
 import { UploadZone, UploadProgress } from '@/components/ui/UploadZone';
-import { createCampaign, createCalls } from '@/lib/supabase';
-import { formatINR } from '@/lib/utils';
-import type { BorrowerRow, Bucket } from '@/types';
+import { byRow, readCsv } from '@/lib/csv';
+import { postApi } from '@/lib/supabase';
+import { formatRupees } from '@/lib/utils';
+import { MAX_LOANS, readLoanRows, type LoanRow } from '../../api/_lib/loan-rows';
+
+// Names each column may have in the file.
+const COLUMNS = {
+  name: ['name', 'borrower_name', 'customer_name', 'full_name', 'borrower', 'customer'],
+  phone: ['phone', 'mobile', 'phone_number', 'mobile_number', 'contact_number', 'contact'],
+  loan_account: ['loan_account', 'loan_id', 'account_number', 'loan_number', 'account_no', 'account_id', 'account'],
+  overdue_amount: ['overdue_amount', 'due_amount', 'pending_amount', 'outstanding', 'amount', 'overdue', 'balance'],
+  due_date: ['due_date', 'duedate', 'date_due', 'payment_date', 'expected_date', 'maturity_date', 'repayment_date', 'date'],
+  language: ['language', 'preferred_language', 'lang'],
+  bucket: ['bucket', 'dpd', 'days_past_due', 'ageing'],
+};
 
 export function UploadPage() {
   const navigate = useNavigate();
   const [step, setStep] = useState<'upload' | 'preview' | 'creating'>('upload');
   const [fileName, setFileName] = useState('');
-  const [rows, setRows] = useState<BorrowerRow[]>([]);
+  const [rows, setRows] = useState<LoanRow[]>([]);
   const [errors, setErrors] = useState<string[]>([]);
   const [campaignName, setCampaignName] = useState('');
   const [columnMapping, setColumnMapping] = useState<Record<string, string>>({});
   const [progress, setProgress] = useState(0);
 
-  const detectColumns = useCallback((headers: string[]): Record<string, string> => {
-    const mapping: Record<string, string> = {};
-    const lowerHeaders = headers.map(h => h.toLowerCase().trim());
-
-    const columnPatterns: Record<string, string[]> = {
-      name: ['name', 'borrower', 'customer', 'borrower_name', 'customer_name', 'full_name'],
-      phone: ['phone', 'mobile', 'contact', 'phone_number', 'mobile_number', 'contact_number'],
-      loan_account: ['loan_account', 'account', 'loan_id', 'account_number', 'loan_number'],
-      overdue_amount: ['overdue_amount', 'amount', 'due_amount', 'overdue', 'outstanding', 'balance'],
-      due_date: ['due_date', 'date', 'duedate', 'maturity_date', 'repayment_date'],
-      language: ['language', 'lang', 'preferred_language'],
-      bucket: ['bucket', 'dpd', 'days_past_due', 'ageing', 'category'],
-    };
-
-    Object.entries(columnPatterns).forEach(([field, patterns]) => {
-      const index = lowerHeaders.findIndex(h => patterns.some(p => h.includes(p)));
-      if (index !== -1) {
-        mapping[field] = headers[index];
-      }
-    });
-
-    return mapping;
-  }, []);
-
-  const handleFileAccepted = useCallback((file: File) => {
+  const handleFileAccepted = useCallback(async (file: File) => {
     setFileName(file.name);
     setStep('creating');
     setProgress(30);
-
-    Papa.parse<Record<string, string>>(file, {
-      header: true,
-      skipEmptyLines: true,
-      complete: (results) => {
-        setProgress(60);
-
-        if (results.errors && results.errors.length > 0) {
-          setErrors(results.errors.map(e => `Row ${e.row}: ${e.message}`));
-        }
-
-        const headers = results.meta.fields || [];
-        const detectedMapping = detectColumns(headers);
-        setColumnMapping(detectedMapping);
-
-        const parsedRows: BorrowerRow[] = results.data
-          .filter((row) => row[detectedMapping.phone] || row.phone)
-          .map((row) => ({
-            name: row[detectedMapping.name] || row.name || 'Unknown',
-            phone: String(row[detectedMapping.phone] || row.phone || '').trim(),
-            loan_account: row[detectedMapping.loan_account] || row.loan_account || '',
-            overdue_amount: parseFloat(row[detectedMapping.overdue_amount] || row.overdue_amount || '0'),
-            due_date: row[detectedMapping.due_date] || row.due_date || new Date().toISOString().split('T')[0],
-            language: (row[detectedMapping.language] || row.language || 'hindi').toLowerCase(),
-            bucket: (row[detectedMapping.bucket] || row.bucket || '0-30') as Bucket,
-          }));
-
-        const validationErrors: string[] = [];
-        parsedRows.forEach((row, i) => {
-          if (!row.phone || row.phone.length < 10) {
-            validationErrors.push(`Row ${i + 1}: Invalid phone number`);
-          }
-          if (!row.name || row.name === 'Unknown') {
-            validationErrors.push(`Row ${i + 1}: Missing name`);
-          }
-        });
-
-        setRows(parsedRows);
-        setErrors(validationErrors);
-        setProgress(100);
-        setCampaignName(`${file.name.replace('.csv', '')} - ${new Date().toLocaleDateString('en-IN')}`);
-
-        setTimeout(() => setStep('preview'), 500);
-      },
-      error: (error) => {
-        setErrors([error.message]);
-        setStep('upload');
-      },
-    });
-  }, [detectColumns]);
+    try {
+      const csv = await readCsv(file, COLUMNS);
+      const read = readLoanRows(csv.rows);
+      const tooMany = read.rows.length > MAX_LOANS
+        ? [`Only the first ${MAX_LOANS} loans can be added at a time. Split the file to add the rest`] : [];
+      setColumnMapping(csv.columns);
+      setRows(read.rows.slice(0, MAX_LOANS));
+      setErrors(byRow([...tooMany, ...csv.errors, ...read.errors]));
+      setCampaignName(`${file.name.replace(/\.csv$/i, '')} - ${new Date().toLocaleDateString('en-IN')}`);
+      setStep('preview');
+    } catch (error) {
+      console.error('Could not read the file:', error);
+      setErrors(['This file could not be read. Save it as CSV and try again']);
+      setStep('upload');
+    }
+  }, []);
 
   const handleError = useCallback((message: string) => {
     setErrors([message]);
@@ -102,43 +55,15 @@ export function UploadPage() {
 
   const handleCreateCampaign = async () => {
     if (!campaignName.trim() || rows.length === 0) return;
-
     setStep('creating');
-    setProgress(20);
-
-    const campaign = await createCampaign(campaignName, rows.length);
-    if (!campaign) {
-      setErrors(['Failed to create campaign']);
-      setStep('preview');
-      return;
-    }
-
     setProgress(60);
-
-    const calls = rows.map((row) => ({
-      campaign_id: campaign.id,
-      borrower_name: row.name,
-      phone_number: row.phone,
-      loan_account: row.loan_account,
-      overdue_amount: row.overdue_amount,
-      due_date: row.due_date,
-      language: row.language,
-      bucket: row.bucket,
-      call_status: 'queued',
-    }));
-
-    const result = await createCalls(calls);
-    if (result.length === 0) {
-      setErrors(['Failed to create calls in campaign']);
+    const result = await postApi('/api/loans', { action: 'upload', name: campaignName.trim(), rows });
+    if (!result.success) {
+      setErrors([result.error ?? 'The loans could not be saved. Please try again']);
       setStep('preview');
       return;
     }
-
-    setProgress(100);
-
-    setTimeout(() => {
-      navigate(`/campaigns/${campaign.id}`);
-    }, 500);
+    navigate(`/campaigns/${result.campaign_id}`);
   };
 
   const totalOverdue = rows.reduce((sum, row) => sum + (row.overdue_amount || 0), 0);
@@ -150,6 +75,7 @@ export function UploadPage() {
       <div className="flex items-center gap-3 mb-6">
         {step === 'preview' && (
           <button
+            aria-label="Choose another file"
             className="p-2 rounded-md transition-colors"
             style={{ backgroundColor: '#111318' }}
             onClick={() => {
@@ -164,11 +90,11 @@ export function UploadPage() {
         )}
         <div>
           <h1 className="text-[22px] font-bold" style={{ color: '#E8EAF0', fontFamily: "'DM Sans', sans-serif" }}>
-            {step === 'upload' ? 'Upload Borrower List' : 'Preview & Confirm'}
+            {step === 'upload' ? 'Upload loans' : 'Preview & Confirm'}
           </h1>
           <p className="text-[13px] mt-0.5" style={{ color: '#8A8F9E', fontFamily: "'DM Sans', sans-serif" }}>
             {step === 'upload'
-              ? 'Upload a CSV file with borrower details to start a campaign'
+              ? 'Add loans from a CSV file, with a campaign to call the borrowers'
               : `Found ${rows.length} accounts ready to import`}
           </p>
         </div>
@@ -226,8 +152,8 @@ export function UploadPage() {
                 }}
               >
 {`name,phone,loan_account,overdue_amount,due_date,language,bucket
-Rajesh Kumar,9876543210,LN2024001,45000,2024-11-15,hindi,31-60
-Priya Sharma,9123456789,LN2024002,18500,2024-11-10,english,0-30`}
+Rajesh Kumar,9876543210,LN2024001,45000,2026-11-15,hindi,31-60
+Priya Sharma,9123456789,LN2024002,18500,2026-11-10,english,0-30`}
               </pre>
             </div>
             <div className="grid grid-cols-2 gap-3 mt-3">
@@ -236,7 +162,7 @@ Priya Sharma,9123456789,LN2024002,18500,2024-11-10,english,0-30`}
                 { field: 'phone', desc: '10-digit mobile number', required: true },
                 { field: 'loan_account', desc: 'Internal loan ID', required: true },
                 { field: 'overdue_amount', desc: 'Amount in ₹', required: true },
-                { field: 'due_date', desc: 'YYYY-MM-DD format', required: true },
+                { field: 'due_date', desc: '2026-11-15 or 15/11/2026', required: true },
                 { field: 'language', desc: 'hindi or english', required: false },
                 { field: 'bucket', desc: '0-30, 31-60, 61-90, 90+', required: false },
               ].map((col) => (
@@ -289,7 +215,7 @@ Priya Sharma,9123456789,LN2024002,18500,2024-11-10,english,0-30`}
             <div className="rounded-lg p-4" style={{ backgroundColor: '#111318', border: '1px solid #242830' }}>
               <p className="text-[11px] uppercase tracking-wider" style={{ color: '#7A8090' }}>Total Overdue</p>
               <p className="text-[22px] font-semibold mt-1" style={{ fontFamily: "'IBM Plex Mono', monospace", color: '#00E5A0' }}>
-                {formatINR(totalOverdue)}
+                {formatRupees(totalOverdue)}
               </p>
             </div>
             <div
@@ -311,6 +237,16 @@ Priya Sharma,9123456789,LN2024002,18500,2024-11-10,english,0-30`}
               </p>
             </div>
           </div>
+
+          {errorCount > 0 && (
+            <div role="alert" className="rounded-lg border border-destructive/40 bg-destructive/10 p-4 text-sm">
+              <p className="font-medium">These will not be added. Fix them in the file and upload it again, or go on without them.</p>
+              <ul className="mt-2 max-h-40 space-y-1 overflow-y-auto text-muted-foreground">
+                {errors.slice(0, 50).map((error) => <li key={error}>{error}</li>)}
+                {errorCount > 50 && <li>And {errorCount - 50} more</li>}
+              </ul>
+            </div>
+          )}
 
           {/* Column Mapping */}
           {Object.keys(columnMapping).length > 0 && (
@@ -338,7 +274,7 @@ Priya Sharma,9123456789,LN2024002,18500,2024-11-10,english,0-30`}
               <h4 className="text-[13px] font-semibold" style={{ color: '#E8EAF0', fontFamily: "'DM Sans', sans-serif" }}>
                 Preview (first 5 rows)
               </h4>
-              <span className="text-[11px]" style={{ color: '#7A8090' }}>Showing 5 of {rows.length}</span>
+              <span className="text-[11px]" style={{ color: '#7A8090' }}>Showing {Math.min(5, rows.length)} of {rows.length}</span>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full">
@@ -361,7 +297,7 @@ Priya Sharma,9123456789,LN2024002,18500,2024-11-10,english,0-30`}
                       <td className="px-4 py-2.5 text-[12px] font-medium" style={{ color: '#E8EAF0', fontFamily: "'DM Sans', sans-serif" }}>{row.name}</td>
                       <td className="px-4 py-2.5 text-[12px]" style={{ fontFamily: "'IBM Plex Mono', monospace", color: '#8A8F9E' }}>{row.phone}</td>
                       <td className="px-4 py-2.5 text-[12px]" style={{ fontFamily: "'IBM Plex Mono', monospace", color: '#8A8F9E' }}>{row.loan_account}</td>
-                      <td className="px-4 py-2.5 text-[12px] font-medium" style={{ fontFamily: "'IBM Plex Mono', monospace", color: '#00E5A0' }}>{formatINR(row.overdue_amount)}</td>
+                      <td className="px-4 py-2.5 text-[12px] font-medium" style={{ fontFamily: "'IBM Plex Mono', monospace", color: '#00E5A0' }}>{formatRupees(row.overdue_amount)}</td>
                       <td className="px-4 py-2.5 text-[12px]" style={{ fontFamily: "'IBM Plex Mono', monospace", color: '#8A8F9E' }}>{row.due_date}</td>
                       <td className="px-4 py-2.5 text-[12px] capitalize" style={{ color: '#8A8F9E' }}>{row.language}</td>
                       <td className="px-4 py-2.5 text-[12px]" style={{ fontFamily: "'IBM Plex Mono', monospace", color: '#8A8F9E' }}>{row.bucket}</td>
@@ -398,10 +334,10 @@ Priya Sharma,9123456789,LN2024002,18500,2024-11-10,english,0-30`}
                 fontFamily: "'DM Sans', sans-serif",
               }}
               onClick={handleCreateCampaign}
-              disabled={!campaignName.trim()}
+              disabled={!campaignName.trim() || rows.length === 0}
             >
               <Upload className="w-4 h-4" />
-              Import {rows.length} accounts & create campaign
+              Add {rows.length} loans and create campaign
             </button>
           </div>
         </div>

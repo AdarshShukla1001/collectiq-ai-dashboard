@@ -8,7 +8,9 @@ import { LiveCalls } from '@/components/assistant/LiveCalls';
 import { LoadState } from '@/components/assistant/LoadState';
 import { NeedsYou } from '@/components/assistant/NeedsYou';
 import { Payments } from '@/components/assistant/Payments';
+import { Promises } from '@/components/assistant/Promises';
 import { EmptyRow, Section } from '@/components/assistant/Section';
+import { CaseSummary } from '@/components/cases/CaseSummary';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useAssistant } from '@/hooks/use-assistant';
@@ -21,7 +23,8 @@ const longDate = (day: string) =>
 
 export function TodayPage() {
   const { data, openCall } = useAssistant();
-  const today = dayKey(useNow(60));
+  const now = useNow(60);
+  const today = dayKey(now);
   // Null follows the current day, so a tab left open overnight moves on by itself.
   const [picked, setPicked] = useState<string | null>(null);
   const day = picked ?? today;
@@ -48,6 +51,7 @@ export function TodayPage() {
         <>
           <Brief parts={summarise(view, today)} />
           <LiveCalls calls={data.calls} />
+          {view.isToday && <CaseSummary data={data} now={now} />}
           <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
             <div className="space-y-6">
               <NeedsYou items={view.needsYou} />
@@ -55,6 +59,7 @@ export function TodayPage() {
             </div>
             <div className="space-y-6">
               <Payments view={view} today={today} />
+              <Promises items={view.agreed} today={today} />
               <Agenda items={view.agenda} today={today} />
             </div>
           </div>

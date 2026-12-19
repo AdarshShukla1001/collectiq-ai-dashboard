@@ -5,6 +5,7 @@ import { Drafts } from '@/components/assistant/Drafts';
 import { LoadState } from '@/components/assistant/LoadState';
 import { NeedsYou } from '@/components/assistant/NeedsYou';
 import { Payments } from '@/components/assistant/Payments';
+import { Promises } from '@/components/assistant/Promises';
 import { Section } from '@/components/assistant/Section';
 import { Transcript } from '@/components/assistant/Transcript';
 import { Button } from '@/components/ui/button';
@@ -36,7 +37,9 @@ export function AssistantCallPage() {
   const drafts = left.filter((item) => item.kind === 'draft');
   const agenda = left.filter((item) => item.kind === 'meeting' || (item.kind === 'task' && item.status !== 'open'));
   const payments = left.filter((item) => item.kind === 'payment');
-  const paymentView: DayView = { isToday: true, calls: [], needsYou: [], payments, promises: [], drafts: [], agenda: [] };
+  const paymentView: DayView = { isToday: true, calls: [], needsYou: [], payments, promises: [], drafts: [], agenda: [], agreed: [] };
+  const agreed = left.filter((item) => item.kind === 'promise');
+  const matter = data.matters.find((candidate) => candidate.id === call.matter_id && candidate.type !== 'general');
   const facts = [
     call.direction === 'inbound' ? 'Incoming' : 'Outgoing',
     `${formatDay(dayKey(callTime(call)), today)}, ${formatTime(callTime(call))}`,
@@ -59,6 +62,7 @@ export function AssistantCallPage() {
           </h1>
           <p className="font-mono text-sm text-muted-foreground">{formatPhone(call.phone ?? '')}</p>
           <p className="text-sm text-muted-foreground">{facts.join(' · ')}</p>
+          {matter && <Link to={`/cases/${matter.id}`} className="inline-block text-sm text-info underline-offset-4 hover:underline">{matter.type === 'lead' ? 'Lead' : 'Complaint'}: {matter.title}</Link>}
         </div>
         {call.contact_id && (
           <Button variant="outline" onClick={() => openCall({ contactId: call.contact_id, goal: call.direction === 'outbound' ? (call.goal ?? '') : '' })}>
@@ -92,6 +96,7 @@ export function AssistantCallPage() {
       {needsYou.length > 0 && <NeedsYou items={needsYou} />}
       {payments.length > 0 && <Payments view={paymentView} today={today} />}
       {drafts.length > 0 && <Drafts items={drafts} />}
+      {agreed.length > 0 && <Promises items={agreed} today={today} />}
       {agenda.length > 0 && <Agenda items={agenda} today={today} />}
 
       <Section title="Transcript">

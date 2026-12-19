@@ -6,6 +6,7 @@ import {
   readContact,
   RequestError,
 } from './_lib/assistant.js'
+import { noteCallAbout } from './_lib/cases.js'
 import { signedInPost } from './_lib/handler.js'
 
 /**
@@ -20,6 +21,10 @@ export default signedInPost(async (body) => {
   const contact = await readContact(body)
   if (!contact) throw new RequestError(400, 'Who should I call? Choose a contact or add a number')
 
-  const { callId, unsure } = await placeAssistantCall({ id: body.id, contact, goal, questions })
+  if (body.matter_id && !isUuid(body.matter_id)) throw new RequestError(400, 'Unknown case')
+  const matterId = isUuid(body.matter_id) ? body.matter_id : null
+
+  const { callId, unsure } = await placeAssistantCall({ id: body.id, contact, goal, questions, matterId })
+  if (matterId) await noteCallAbout(matterId, false)
   return { call_id: callId, unsure }
 })

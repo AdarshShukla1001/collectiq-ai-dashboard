@@ -2,6 +2,7 @@ import type { AssistantCall, CallerType, CallResult, Relationship, Urgency } fro
 
 export const RELATIONSHIPS: [Relationship, string][] = [
   ['customer', 'Customer'],
+  ['lead', 'Lead'],
   ['vendor', 'Vendor'],
   ['investor', 'Investor'],
   ['candidate', 'Candidate'],

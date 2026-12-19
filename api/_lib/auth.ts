@@ -50,3 +50,14 @@ export function hasInboundToken(headers: HeaderBag): boolean {
   }
   return typeof received === 'string' && sameSecret(received, `Bearer ${expected}`)
 }
+
+/** True when the request carries CRON_SECRET as a bearer token, as the scheduled check does. */
+export function hasCronSecret(headers: HeaderBag): boolean {
+  const expected = process.env.CRON_SECRET
+  const received = headers.authorization
+  if (!expected) {
+    console.error('CRON_SECRET is not set; rejecting the scheduled campaign check')
+    return false
+  }
+  return typeof received === 'string' && sameSecret(received, `Bearer ${expected}`)
+}

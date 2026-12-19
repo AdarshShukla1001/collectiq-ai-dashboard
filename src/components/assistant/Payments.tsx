@@ -32,7 +32,7 @@ export function Payments({ view, today }: { view: DayView; today: string }) {
               <Row key={promise.id} collect amount={promise.ptp_amount}
                 title={`Payment from ${promise.borrower_name}`}
                 due={promise.ptp_date} today={today}
-                tag={<Link to={`/calls/${promise.id}`} className="underline underline-offset-4 hover:text-foreground">Collections</Link>} />
+                tag={<Link to={`/calls/${promise.id}`} className="underline underline-offset-4 hover:text-foreground">Loan call</Link>} />
             ))}
           </ul>
         </>

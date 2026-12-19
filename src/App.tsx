@@ -12,6 +12,11 @@ import { CampaignDetailPage } from '@/pages/CampaignDetailPage';
 import { UploadPage } from '@/pages/UploadPage';
 import { CallDetailPage } from '@/pages/CallDetailPage';
 import { AnalyticsPage } from '@/pages/AnalyticsPage';
+import { CasePage } from '@/pages/CasePage';
+import { ComplaintsPage } from '@/pages/ComplaintsPage';
+import { LeadsPage } from '@/pages/LeadsPage';
+import { LoansPage } from '@/pages/LoansPage';
+import { PeopleCampaignPage } from '@/pages/PeopleCampaignPage';
 import { Toaster } from '@/components/ui/sonner';
 
 function AppLayout({ children }: { children: React.ReactNode }) {
@@ -38,6 +43,11 @@ function App() {
               <Route path="/assistant-calls/:id" element={<AssistantCallPage />} />
               <Route path="/contacts" element={<ContactsPage />} />
               <Route path="/contacts/:id" element={<ContactsPage />} />
+              <Route path="/complaints" element={<ComplaintsPage />} />
+              <Route path="/leads" element={<LeadsPage />} />
+              <Route path="/cases/:id" element={<CasePage />} />
+              <Route path="/loans" element={<LoansPage />} />
+              <Route path="/call-campaigns/:id" element={<PeopleCampaignPage />} />
               <Route path="/dashboard" element={<DashboardPage />} />
               <Route path="/campaigns" element={<CampaignsPage />} />
               <Route path="/campaigns/:id" element={<CampaignDetailPage />} />

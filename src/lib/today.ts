@@ -15,6 +15,8 @@ export interface DayView {
   promises: CollectionsPromise[];
   drafts: Item[];
   agenda: Item[];
+  /** What other people said they would do. */
+  agreed: Item[];
 }
 
 export const callTime = (call: AssistantCall) => call.started_at ?? call.created_at;
@@ -30,14 +32,14 @@ export function viewDay({ calls, items, promises }: DayData, day: string, today:
   const shown = items.filter((item) => {
     if (item.status === 'dismissed') return false;
     if (!isToday) return dayKey(item.created_at) === day;
-    return item.status !== 'done' || dayKey(item.updated_at) === day;
+    return !['done', 'broken'].includes(item.status) || dayKey(item.updated_at) === day;
   });
   const callById = new Map(calls.map((call) => [call.id, call]));
   const urgency = (item: Item) => {
     const rank = URGENCY_ORDER.indexOf(callById.get(item.call_id ?? '')?.urgency ?? '');
     return rank === -1 ? URGENCY_ORDER.length : rank;
   };
-  const doneLast = (a: Item, b: Item) => Number(a.status === 'done') - Number(b.status === 'done');
+  const doneLast = (a: Item, b: Item) => Number(['done', 'broken'].includes(a.status)) - Number(['done', 'broken'].includes(b.status));
   const byDue = (a: Item, b: Item) => doneLast(a, b) || (a.due_at ?? '9').localeCompare(b.due_at ?? '9');
 
   return {
@@ -61,6 +63,7 @@ export function viewDay({ calls, items, promises }: DayData, day: string, today:
     agenda: shown
       .filter((item) => item.kind === 'meeting' || (item.kind === 'task' && item.status !== 'open'))
       .sort(byDue),
+    agreed: shown.filter((item) => item.kind === 'promise').sort(byDue),
   };
 }
 

@@ -1,63 +1,16 @@
-import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Phone, TrendingUp, IndianRupee, BarChart3, ArrowRight } from 'lucide-react';
 import { MetricCard } from '@/components/ui/MetricCard';
 import { CallVolumeBar } from '@/components/charts/CallVolumeBar';
 import { OutcomeDonut } from '@/components/charts/OutcomeDonut';
 import { StatusChip } from '@/components/ui/StatusChip';
-import {
-  fetchDashboardMetrics,
-  fetchCallVolumeByHour,
-  fetchOutcomeBreakdown,
-  fetchCampaigns,
-} from '@/lib/supabase';
+import { LoadProblem } from '@/components/LoadProblem';
+import { useLoanStats } from '@/hooks/use-loan-stats';
 import { formatINR } from '@/lib/utils';
-import type { Campaign } from '@/types';
 
 export function DashboardPage() {
   const navigate = useNavigate();
-  const [metrics, setMetrics] = useState({
-    totalCalls: 0,
-    callsToday: 0,
-    completedToday: 0,
-    inProgressCalls: 0,
-    completedCalls: 0,
-    ptpCount: 0,
-    ptpAmount: 0,
-    connectRate: 0,
-    ptpRate: 0,
-  });
-  const [volumeData, setVolumeData] = useState<{ hour: string; count: number }[]>([]);
-  const [outcomeData, setOutcomeData] = useState<{ name: string; value: number; color: string }[]>([]);
-  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    async function loadData() {
-      setLoading(true);
-      try {
-        const [dashboardMetrics, volume, outcomes, campaignList] = await Promise.all([
-          fetchDashboardMetrics(),
-          fetchCallVolumeByHour(),
-          fetchOutcomeBreakdown(),
-          fetchCampaigns(),
-        ]);
-
-        setMetrics(dashboardMetrics);
-        setVolumeData(volume);
-        setOutcomeData(outcomes);
-        setCampaigns(campaignList);
-      } catch (e) {
-        console.error('Dashboard data load error:', e);
-      }
-      setLoading(false);
-    }
-
-    loadData();
-
-    const interval = setInterval(loadData, 30000);
-    return () => clearInterval(interval);
-  }, []);
+  const { stats: metrics, campaigns, loading, failed } = useLoanStats();
 
   return (
     <div className="space-y-6" style={{ color: '#E8EAF0' }}>
@@ -93,6 +46,8 @@ export function DashboardPage() {
           Live
         </div>
       </div>
+
+      {failed && <LoadProblem />}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -133,10 +88,10 @@ export function DashboardPage() {
       {/* Charts */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
         <div className="lg:col-span-3">
-          <CallVolumeBar data={volumeData} loading={loading} />
+          <CallVolumeBar data={metrics.byHour} loading={loading} />
         </div>
         <div className="lg:col-span-2">
-          <OutcomeDonut data={outcomeData} loading={loading} />
+          <OutcomeDonut data={metrics.outcomes} loading={loading} />
         </div>
       </div>
 
@@ -249,7 +204,7 @@ export function DashboardPage() {
                   }}
                   className="text-[13px]"
                 >
-                  —
+                  {metrics.byCampaign.get(campaign.id)?.completed ?? 0}
                 </div>
                 <div
                   style={{
@@ -259,7 +214,7 @@ export function DashboardPage() {
                   }}
                   className="text-[13px] font-medium"
                 >
-                  —
+                  {metrics.byCampaign.get(campaign.id)?.ptpRate ?? 0}%
                 </div>
                 <div style={{ width: '18%' }}>
                   <StatusChip status={campaign.status} size="sm" />

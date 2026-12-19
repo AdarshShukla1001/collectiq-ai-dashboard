@@ -204,7 +204,7 @@ erDiagram
         text        loan_account
         numeric     overdue_amount
         date        due_date
-        text        call_status     "queued | initiated | calling | completed | failed | no_answer"
+        text        call_status     "queued | initiated | calling | completed | failed | no_answer | skipped"
         text        call_outcome    "ptp_confirmed | disputed | callback_requested | escalate | no_answer | failed"
         date        ptp_date
         numeric     ptp_amount
@@ -219,7 +219,7 @@ erDiagram
     campaigns ||--o{ calls : "contains"
 ```
 
-The founder assistant has its own tables: `contacts`, `assistant_calls` (one row per call in or out) and `items` (payments, drafts, tasks and meetings, at most one of each kind per call).
+The founder assistant has its own tables: `contacts`, `assistant_calls` (one row per call in or out) and `items` (payments, drafts, tasks and meetings, at most one of each kind per call). `matters` holds complaints and leads, `loans` holds each loan once however many campaigns it is in, and `call_campaigns` holds campaigns that put questions to people.
 
 ### Schema Notes
 
@@ -237,57 +237,28 @@ All endpoints are Vercel Serverless Functions. Server-side keys (`BOLNA_API_KEY`
 
 ---
 
-### `POST /api/calls` — Dispatch Campaign
+### Loans and campaigns
 
-Invoked by the dashboard when a manager starts a draft campaign. Retrieves all queued call records for the campaign and dispatches them to the Bolna Voice AI engine.
+All of these need a signed-in user and send JSON.
 
-**Request**
-```json
-{
-  "call_id": "461ad3de-f280-4483-9599-8132b1645754"
-}
-```
+| Endpoint | Job |
+|---|---|
+| `POST /api/loans` | `{action: "upload", name, rows}` adds loans and makes a campaign. `{id, action: "paid" \| "due"}` changes one loan |
+| `POST /api/campaigns` | `{kind: "loan" \| "people", id, action: "start" \| "pause"}`. `{action: "create", type, name, goal, questions, contact_ids}` makes a campaign that asks people questions |
+| `POST /api/calls` | `{call_id}` places one loan call |
+| `GET /api/cron/campaigns` | Retries unanswered calls and continues campaigns. Needs `CRON_SECRET` as a bearer token. See [Bolna and schedule setup](docs/BOLNA_SETUP.md) |
 
-**Response `200 OK`**
-```json
-{
-  "success": true,
-  "bolna": {
-    "call_id": "bolna-call-uuid-12345",
-    "status": "queued"
-  }
-}
-```
+The server places the calls, three at a time, from 9 AM to 7 PM India time. Unanswered calls are tried up to three times, two hours apart. Paid loans, disputed loans and people marked **Do not call** are skipped.
 
----
+### Complaints and leads
 
-### `POST /api/trigger` — Manual Single-Call Trigger
-
-Directly dials one borrower. Used by supervisors for urgent escalations or call validation.
-
-**Request**
-```json
-{
-  "call_id": "call-record-uuid",
-  "borrower_name": "Rajesh Kumar",
-  "phone_number": "9876543210",
-  "overdue_amount": 45000,
-  "due_date": "2026-11-15",
-  "loan_account": "LN2024001",
-  "language": "hinglish"
-}
-```
-
-**Response `200 OK`**
-```json
-{
-  "success": true,
-  "bolna": {
-    "call_id": "bolna-call-uuid-67890",
-    "status": "initiated"
-  }
-}
-```
+| Request to `POST /api/cases` | Job |
+|---|---|
+| `{action: "create", type, contact_id or name and phone, …}` | Adds a complaint or a lead |
+| `{action: "import", type, rows}` | Adds up to 200 from a CSV file |
+| `{id, action: "move", stage}` | Moves it to another stage |
+| `{id, action: "edit", title, priority}` | Changes the title or how urgent it is |
+| `{id, action: "check"}` | Calls the customer to ask whether the complaint is solved |
 
 ---
 
@@ -296,7 +267,7 @@ Directly dials one borrower. Used by supervisors for urgent escalations or call 
 | Endpoint | Access | Job |
 |---|---|---|
 | `POST /api/assistant-calls` | Signed in | Makes a call. Takes `id` (a new UUID), `goal`, `questions`, and `contact_id` or `name` and `phone` |
-| `POST /api/items` | Signed in | Takes `id` and `action`: `approve`, `keep`, `edit`, `dismiss`, `done` or `reopen`. Approving twice places one call |
+| `POST /api/items` | Signed in | Takes `id` and `action`: `approve`, `keep`, `edit`, `dismiss`, `done`, `broken` or `reopen`. Approving twice places one call |
 | `GET /api/inbound-context` | Bearer token | Tells Bolna who is calling, from `contact_number` |
 
 ---
@@ -481,7 +452,6 @@ collectiq-dashboard/
 ├── app/                        # React frontend + Vercel project root
 │   ├── api/                    # Vercel Serverless Functions
 │   │   ├── calls.ts            # Campaign dispatch endpoint
-│   │   ├── trigger.ts          # Manual single-call trigger
 │   │   └── webhook/
 │   │       └── bolna.ts        # Inbound webhook handler
 │   ├── src/

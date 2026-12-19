@@ -1,7 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import { Eye, Phone, User } from 'lucide-react';
 import type { CallWithBorrower } from '@/types';
-import { formatINR, formatPhone, formatDuration, formatDate, outcomeLabel, bucketLabel } from '@/lib/utils';
+import { formatRupees, formatPhone, formatDuration, formatDate, outcomeLabel, bucketLabel } from '@/lib/utils';
 import { StatusChip } from './StatusChip';
 
 interface CallTableProps {
@@ -134,7 +134,7 @@ export function CallTable({ calls, loading, onRowClick }: CallTableProps) {
           key={call.id}
           className="flex min-w-max items-center px-5 cursor-pointer transition-all duration-100 group"
           style={{
-            height: '48px',
+            minHeight: '48px',
             borderBottom: index < calls.length - 1 ? '1px solid #242830' : 'none',
           }}
           onClick={() => handleRowClick(call.id)}
@@ -186,7 +186,7 @@ export function CallTable({ calls, loading, onRowClick }: CallTableProps) {
             }}
             className="text-[13px] font-medium pr-4"
           >
-            {formatINR(call.borrower?.overdue_amount || 0)}
+            {formatRupees(call.borrower?.overdue_amount || 0)}
           </div>
 
           {/* Bucket */}
@@ -216,6 +216,9 @@ export function CallTable({ calls, loading, onRowClick }: CallTableProps) {
           {/* Status */}
           <div style={{ width: '120px', minWidth: '120px' }} className="pr-4">
             <StatusChip status={call.status} size="sm" />
+            {call.error_message && call.status !== 'completed' && (
+              <p className="my-1 whitespace-normal text-xs text-muted-foreground">{call.error_message}</p>
+            )}
           </div>
 
           {/* Outcome */}
@@ -264,7 +267,8 @@ export function CallTable({ calls, loading, onRowClick }: CallTableProps) {
           {/* Actions */}
           <div style={{ width: '50px', minWidth: '50px' }} className="flex justify-end">
             <button
-              className="p-1.5 rounded-md opacity-0 group-hover:opacity-100 transition-opacity"
+              aria-label={`Open the call with ${call.borrower?.name || 'this borrower'}`}
+              className="p-1.5 rounded-md opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"
               style={{ backgroundColor: '#1A1E26' }}
               onClick={(e) => {
                 e.stopPropagation();

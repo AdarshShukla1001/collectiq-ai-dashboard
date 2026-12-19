@@ -2,17 +2,18 @@ import { useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowLeft, PhoneOutgoing, Plus, Search } from 'lucide-react';
 import { toast } from 'sonner';
-import { CallList } from '@/components/assistant/CallList';
 import { LoadState } from '@/components/assistant/LoadState';
 import { NativeSelect } from '@/components/assistant/NativeSelect';
 import { EmptyRow, Section } from '@/components/assistant/Section';
+import { ContactHistory } from '@/components/cases/ContactHistory';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { useAssistant } from '@/hooks/use-assistant';
 import { useNow } from '@/hooks/use-now';
-import { saveContact } from '@/lib/assistant';
+import { saveContact, setDoNotCall } from '@/lib/assistant';
 import { dayKey } from '@/lib/dates';
 import { RELATIONSHIPS, relationshipLabel } from '@/lib/labels';
 import { cn, formatPhone } from '@/lib/utils';
@@ -77,7 +78,7 @@ export function ContactsPage() {
 }
 
 function ContactDetail({ contact }: { contact?: Contact }) {
-  const { data, refresh, openCall } = useAssistant();
+  const { refresh, openCall } = useAssistant();
   const navigate = useNavigate();
   const today = dayKey(useNow(60));
   const [form, setForm] = useState({
@@ -86,7 +87,6 @@ function ContactDetail({ contact }: { contact?: Contact }) {
   });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const calls = data?.calls.filter((call) => contact && call.contact_id === contact.id) ?? [];
   const set = (field: keyof typeof form) => (event: { target: { value: string } }) => setForm({ ...form, [field]: event.target.value });
 
   const handleSubmit = async (event: FormEvent) => {
@@ -107,7 +107,7 @@ function ContactDetail({ contact }: { contact?: Contact }) {
         <ArrowLeft className="size-4" /> All contacts
       </Link>
       <Section title={contact ? contact.name : 'New contact'}
-        aside={contact && <Button size="sm" onClick={() => openCall({ contactId: contact.id })}><PhoneOutgoing /> Call</Button>}>
+        aside={contact && <Button size="sm" disabled={contact.do_not_call} onClick={() => openCall({ contactId: contact.id })}><PhoneOutgoing /> Call</Button>}>
         <form onSubmit={handleSubmit} className="grid gap-4 px-4 py-5 sm:grid-cols-2 sm:px-5">
           <div className="space-y-2">
             <Label htmlFor="contact-name">Name</Label>
@@ -136,9 +136,19 @@ function ContactDetail({ contact }: { contact?: Contact }) {
         </form>
       </Section>
       {contact && (
-        <Section title="Past calls">
-          {calls.length === 0 ? <EmptyRow>No calls with {contact.name} yet.</EmptyRow> : <CallList calls={calls} today={today} showDay />}
-        </Section>
+        <>
+          <label className="flex cursor-pointer items-center justify-between gap-4 rounded-lg border bg-card px-4 py-3.5 text-sm sm:px-5">
+            <span>
+              <span className="block font-medium">Do not call</span>
+              <span className="text-muted-foreground">No assistant or campaign will ring {contact.name}.</span>
+            </span>
+            <Switch checked={contact.do_not_call} onCheckedChange={async (on) => {
+              if (!(await setDoNotCall(contact.id, on))) toast.error('Could not save. Please try again');
+              await refresh();
+            }} />
+          </label>
+          <ContactHistory contact={contact} today={today} />
+        </>
       )}
     </div>
   );

@@ -11,7 +11,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (req.method !== 'GET') return res.status(405).json({ error: 'Method not allowed' })
   if (!hasInboundToken(req.headers)) return res.status(401).json({ error: 'Invalid token' })
 
-  const stranger = { known_caller: 'no', caller_name: '', company: '', relationship: '', last_conversation: '' }
+  const stranger = { known_caller: 'no', caller_name: '', company: '', relationship: '', last_conversation: '', open_complaint: '' }
   const phone = normalizePhone(req.query.contact_number)
   if (!phone) return res.status(200).json(stranger)
 
@@ -31,11 +31,21 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     .order('created_at', { ascending: false })
     .limit(1)
 
+  const { data: complaints } = await supabase
+    .from('matters')
+    .select('title')
+    .eq('contact_id', contact.id)
+    .eq('type', 'complaint')
+    .neq('stage', 'solved')
+    .order('created_at', { ascending: false })
+    .limit(1)
+
   return res.status(200).json({
     known_caller: 'yes',
     caller_name: contact.name,
     company: contact.company ?? '',
     relationship: contact.relationship,
     last_conversation: calls?.[0]?.summary ?? '',
+    open_complaint: complaints?.[0]?.title ?? '',
   })
 }

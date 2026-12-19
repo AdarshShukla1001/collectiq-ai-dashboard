@@ -5,6 +5,8 @@ import type { Item } from '@/types/assistant';
 export interface CallRequest {
   contactId?: string | null;
   goal?: string;
+  /** The complaint or lead this call is about. */
+  matterId?: string;
   /** Set when approving this suggested step instead of starting a call from scratch. */
   item?: Item;
 }

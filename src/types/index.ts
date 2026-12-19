@@ -1,4 +1,4 @@
-export type CallStatus = 'queued' | 'calling' | 'completed' | 'failed' | 'no_answer';
+export type CallStatus = 'queued' | 'calling' | 'completed' | 'failed' | 'no_answer' | 'skipped';
 
 export type CampaignStatus = 'draft' | 'running' | 'paused' | 'completed';
 
@@ -23,6 +23,7 @@ export interface Campaign {
   name: string;
   status: CampaignStatus;
   total_accounts: number;
+  last_error?: string | null;
   created_at: string;
 }
 
@@ -40,6 +41,9 @@ export interface Call {
   duration_seconds: number | null;
   started_at: string | null;
   ended_at: string | null;
+  error_message?: string | null;
+  next_try_at?: string;
+  attempts?: number;
   created_at: string;
 }
 
@@ -64,12 +68,3 @@ export interface TranscriptBubble {
   timestamp?: string;
 }
 
-export interface BorrowerRow {
-  name: string;
-  phone: string;
-  loan_account: string;
-  overdue_amount: number;
-  due_date: string;
-  language: string;
-  bucket: Bucket;
-}

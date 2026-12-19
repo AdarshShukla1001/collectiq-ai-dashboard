@@ -1,4 +1,5 @@
 import { placeBolnaCall } from './bolna.js'
+import type { CaseType, Priority } from './case-rules.js'
 import { normalizePhone } from './phone.js'
 import { supabase } from './supabase.js'
 
@@ -8,10 +9,11 @@ export interface Contact {
   phone: string
   company: string | null
   relationship: string
+  do_not_call: boolean
 }
 
-const RELATIONSHIPS = ['customer', 'investor', 'candidate', 'vendor', 'personal', 'other']
-const UNIQUE_VIOLATION = '23505'
+const RELATIONSHIPS = ['customer', 'lead', 'investor', 'candidate', 'vendor', 'personal', 'other']
+export const UNIQUE_VIOLATION = '23505'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
 export const isUuid = (value: unknown): value is string =>
@@ -102,11 +104,23 @@ export async function readContact(body: Record<string, unknown>): Promise<Contac
   })
 }
 
+/** What makes a matter a complaint or a lead. Left out, it is something general. */
+export interface CaseFields {
+  type?: CaseType
+  stage?: string
+  priority?: Priority
+  due_at?: string | null
+  source?: 'call' | 'form' | 'csv' | 'loan'
+  loan_id?: string | null
+  loan_call_id?: string | null
+  details?: Record<string, unknown>
+}
+
 /** Starts a matter: one thing in progress with one person. Returns its ID. */
-export async function startMatter(title: string, contactId: string | null): Promise<string> {
+export async function startMatter(title: string, contactId: string | null, fields: CaseFields = {}): Promise<string> {
   const { data, error } = await supabase
     .from('matters')
-    .insert({ title: title.trim().slice(0, 200) || 'Call', contact_id: contactId })
+    .insert({ ...fields, title: title.trim().slice(0, 200) || 'Call', contact_id: contactId })
     .select('id')
     .single()
   if (error) throw new Error(error.message)
@@ -128,7 +142,11 @@ export async function placeAssistantCall(call: {
   campaignId?: string
   /** Title for a new matter. The goal when left out. */
   matterTitle?: string
+  purpose?: 'check_solved' | null
 }): Promise<{ callId: string; unsure: boolean }> {
+  if (call.contact.do_not_call) {
+    throw new RequestError(409, `${call.contact.name} asked not to be called`)
+  }
   const matterId =
     call.matterId ?? (await startMatter(call.matterTitle ?? call.goal, call.contact.id))
   const { data: row, error } = await supabase
@@ -139,6 +157,7 @@ export async function placeAssistantCall(call: {
       source_item_id: call.sourceItemId ?? null,
       matter_id: matterId,
       campaign_id: call.campaignId ?? null,
+      purpose: call.purpose ?? null,
       direction: 'outbound',
       phone: call.contact.phone,
       caller_name: call.contact.name,

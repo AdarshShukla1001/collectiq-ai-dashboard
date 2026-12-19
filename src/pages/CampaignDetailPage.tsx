@@ -12,20 +12,12 @@ import {
   fetchCalls,
   filterCalls,
   fetchCampaignMetrics,
-  updateCampaignStatus,
   updateCampaignName,
   supabase,
-  triggerCall,
+  postApi,
 } from '@/lib/supabase';
 import { formatDate } from '@/lib/utils';
 import type { Campaign, CallWithBorrower, CampaignMetrics } from '@/types';
-
-// Campaigns this tab is dialling. Outlives the page, so leaving and coming back
-// cannot start a second run that calls the same people again.
-const diallingCampaigns = new Set<string>();
-
-// Give up on a run when calls keep failing, e.g. the Bolna balance ran out.
-const MAX_FAILURES_IN_A_ROW = 3;
 
 export function CampaignDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -55,7 +47,6 @@ export function CampaignDetailPage() {
 
   const loadData = useCallback(async () => {
     if (!id) return;
-    setLoading(true);
     const [campaignData, callsData, metricsData] = await Promise.all([
       fetchCampaign(id),
       fetchCalls(id),
@@ -75,13 +66,19 @@ export function CampaignDetailPage() {
 
   useEffect(() => {
     if (!id) return;
+    // Several calls can change at once; one reload covers them.
+    let timer: ReturnType<typeof setTimeout>;
+    const soon = () => {
+      clearTimeout(timer);
+      timer = setTimeout(loadData, 300);
+    };
     const channel = supabase
       .channel(`campaign-${id}`)
       .on(
         'postgres_changes',
         { event: '*', schema: 'public', table: 'calls', filter: `campaign_id=eq.${id}` },
         (payload: any) => {
-          loadData();
+          soon();
           if (payload.eventType === 'UPDATE') {
             const newCall = payload.new as any;
             if (newCall.call_outcome === 'ptp_confirmed') {
@@ -92,9 +89,11 @@ export function CampaignDetailPage() {
           }
         }
       )
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'campaigns', filter: `id=eq.${id}` }, soon)
       .subscribe();
     subscriptionRef.current = channel;
     return () => {
+      clearTimeout(timer);
       if (subscriptionRef.current) {
         supabase.removeChannel(subscriptionRef.current);
       }
@@ -110,71 +109,17 @@ export function CampaignDetailPage() {
     setIsEditingName(false);
   };
 
-  const handleRunCampaign = async () => {
-    if (!campaign || campaign.status === 'completed') return;
-    if (diallingCampaigns.has(campaign.id)) {
-      showToast('Still finishing the last call, try again in a moment');
-      return;
-    }
-    const queuedCalls = calls.filter((c) => c.status === 'queued');
-    if (queuedCalls.length === 0) {
-      showToast('No queued accounts to call');
-      return;
-    }
-
-    diallingCampaigns.add(campaign.id);
+  const sendAction = async (action: 'start' | 'pause') => {
+    if (!campaign || isRunning) return;
     setIsRunning(true);
-    let started = 0;
-    let failuresInARow = 0;
-    let lastError = '';
-    let paused = false;
-    try {
-      if (!(await updateCampaignStatus(campaign.id, 'running'))) {
-        showToast('Could not start the campaign');
-        return;
-      }
-      setCampaign({ ...campaign, status: 'running' });
-
-      for (const call of queuedCalls) {
-        // Read the saved status each time, so Pause works from any tab.
-        const latest = await fetchCampaign(campaign.id);
-        if (latest?.status !== 'running') {
-          paused = true;
-          break;
-        }
-        // The server places the call and records its status; results arrive by webhook.
-        const result = await triggerCall(call.id);
-        if (result.success) {
-          started += 1;
-          failuresInARow = 0;
-        } else {
-          lastError = result.error || 'Could not start the call';
-          failuresInARow += 1;
-          if (failuresInARow >= MAX_FAILURES_IN_A_ROW) break;
-        }
-      }
-
-      // Nothing is being called, so offer Run again instead of Pause.
-      if (started === 0 && !paused) {
-        await updateCampaignStatus(campaign.id, campaign.status);
-      }
-      const summary = `${paused ? 'Paused: started' : 'Started'} ${started} of ${queuedCalls.length} calls`;
-      showToast(lastError ? `${summary}: ${lastError}` : summary);
-    } finally {
-      diallingCampaigns.delete(campaign.id);
-      setIsRunning(false);
-      loadData();
-    }
-  };
-
-  const handlePauseCampaign = async () => {
-    if (!campaign) return;
-    if (!(await updateCampaignStatus(campaign.id, 'paused'))) {
-      showToast('Could not pause the campaign');
-      return;
-    }
-    setCampaign({ ...campaign, status: 'paused' });
-    showToast('Paused. Calls already placed will finish.');
+    const result = await postApi('/api/campaigns', { kind: 'loan', id: campaign.id, action });
+    setIsRunning(false);
+    await loadData();
+    if (!result.success) showToast(result.error ?? 'That did not work. Please try again');
+    else if (action === 'pause') showToast('Paused. Calls already placed will finish.');
+    else if (result.error) showToast(`Bolna refused a call: ${result.error}`);
+    else if (result.afterHours) showToast('Started. Calls go out from 9 AM to 7 PM.');
+    else showToast('Started. You can close this page; the calls go on.');
   };
 
   const handleExport = () => {
@@ -185,7 +130,7 @@ export function CampaignDetailPage() {
       String(call.borrower?.overdue_amount || ''), call.borrower?.bucket || '', call.borrower?.language || '',
       call.status, call.outcome || '', call.ptp_date || '', String(call.ptp_amount || ''), String(call.duration_seconds || ''),
     ]);
-    const csv = [headers.join(','), ...rows.map((r) => r.map((v) => `"${v}"`).join(','))].join('\n');
+    const csv = [headers.join(','), ...rows.map((r) => r.map((v) => `"${v.replace(/"/g, '""')}"`).join(','))].join('\n');
     const blob = new Blob([csv], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -226,7 +171,7 @@ export function CampaignDetailPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <button className="p-2 rounded-md transition-colors" style={{ backgroundColor: '#111318' }} onClick={() => navigate('/campaigns')}>
+          <button aria-label="All campaigns" className="p-2 rounded-md transition-colors" style={{ backgroundColor: '#111318' }} onClick={() => navigate('/campaigns')}>
             <ArrowLeft className="w-4 h-4" style={{ color: '#8A8F9E' }} />
           </button>
           <div>
@@ -240,17 +185,17 @@ export function CampaignDetailPage() {
                   style={{ backgroundColor: '#1A1E26', border: '1px solid #4D9EFF', color: '#E8EAF0', fontFamily: "'DM Sans', sans-serif" }}
                   autoFocus
                 />
-                <button className="p-1.5 rounded" style={{ backgroundColor: '#00E5A0' }} onClick={handleNameSave}>
+                <button aria-label="Save name" className="p-1.5 rounded" style={{ backgroundColor: '#00E5A0' }} onClick={handleNameSave}>
                   <Check className="w-3.5 h-3.5 text-black" />
                 </button>
-                <button className="p-1.5 rounded" style={{ backgroundColor: '#FF4757' }} onClick={() => setIsEditingName(false)}>
+                <button aria-label="Cancel" className="p-1.5 rounded" style={{ backgroundColor: '#FF4757' }} onClick={() => setIsEditingName(false)}>
                   <X className="w-3.5 h-3.5 text-white" />
                 </button>
               </div>
             ) : (
               <div className="flex items-center gap-2">
                 <h1 className="text-[20px] font-bold" style={{ color: '#E8EAF0', fontFamily: "'DM Sans', sans-serif" }}>{campaign?.name || 'Campaign'}</h1>
-                <button className="p-1 rounded opacity-0 hover:opacity-100 transition-opacity" onClick={() => { setEditName(campaign?.name || ''); setIsEditingName(true); }}>
+                <button aria-label="Rename campaign" className="p-1 rounded opacity-60 hover:opacity-100 transition-opacity" onClick={() => { setEditName(campaign?.name || ''); setIsEditingName(true); }}>
                   <Edit2 className="w-3.5 h-3.5" style={{ color: '#7A8090' }} />
                 </button>
               </div>
@@ -267,18 +212,29 @@ export function CampaignDetailPage() {
           {campaign?.status === 'running' ? (
             <button className="flex items-center gap-2 px-4 py-2 rounded-md text-[12px] font-medium transition-all hover:opacity-90"
               style={{ backgroundColor: 'rgba(245, 166, 35, 0.15)', color: '#F5A623', fontFamily: "'DM Sans', sans-serif" }}
-              onClick={handlePauseCampaign}>
+              onClick={() => void sendAction('pause')} disabled={isRunning}>
               <Pause className="w-3.5 h-3.5" /> Pause
             </button>
           ) : campaign?.status !== 'completed' ? (
             <button className="flex items-center gap-2 px-4 py-2 rounded-md text-[12px] font-semibold transition-all hover:opacity-90"
               style={{ backgroundColor: '#00E5A0', color: '#000', fontFamily: "'DM Sans', sans-serif" }}
-              onClick={handleRunCampaign} disabled={isRunning}>
+              onClick={() => void sendAction('start')} disabled={isRunning}>
               <Play className="w-3.5 h-3.5" /> {isRunning ? 'Starting...' : 'Run Campaign'}
             </button>
           ) : null}
         </div>
       </div>
+
+      {campaign?.last_error && (
+        <p role="alert" className="rounded-lg border border-warning/40 bg-warning/10 px-4 py-3 text-sm">
+          Paused because Bolna refused several calls: {campaign.last_error}
+        </p>
+      )}
+      {campaign?.status === 'running' && (
+        <p className="text-sm text-muted-foreground">
+          Calls go out from 9 AM to 7 PM, three at a time. Unanswered calls are tried up to three times, two hours apart.
+        </p>
+      )}
 
       {/* KPI Cards */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -313,7 +269,9 @@ export function CampaignDetailPage() {
           <option value="queued">Queued</option>
           <option value="calling">Calling</option>
           <option value="completed">Completed</option>
+          <option value="no_answer">No answer</option>
           <option value="failed">Failed</option>
+          <option value="skipped">Skipped</option>
         </select>
         <button className="flex items-center gap-2 px-3 py-2 rounded-md text-[12px] font-medium transition-all hover:opacity-80"
           style={{ backgroundColor: '#111318', border: '1px solid #242830', color: '#8A8F9E', fontFamily: "'DM Sans', sans-serif" }}

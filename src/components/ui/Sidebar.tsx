@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { NavLink, useLocation } from 'react-router-dom';
-import { BarChart3, LayoutDashboard, LogOut, Megaphone, Menu, Phone, Sun, Upload, Users, type LucideIcon } from 'lucide-react';
+import { BarChart3, IndianRupee, LayoutDashboard, LogOut, Megaphone, Menu, MessageSquareWarning, Phone, Sun, Target, Upload, Users, type LucideIcon } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
 import { useAssistant } from '@/hooks/use-assistant';
@@ -15,14 +15,17 @@ interface NavItem {
 
 const ASSISTANT: NavItem[] = [
   { to: '/today', icon: Sun, label: 'Today' },
+  { to: '/complaints', icon: MessageSquareWarning, label: 'Complaints' },
+  { to: '/leads', icon: Target, label: 'Leads' },
+  { to: '/campaigns', icon: Megaphone, label: 'Campaigns' },
   { to: '/assistant-calls', icon: Phone, label: 'Calls' },
   { to: '/contacts', icon: Users, label: 'Contacts' },
 ];
 
-const COLLECTIONS: NavItem[] = [
+const LOANS: NavItem[] = [
+  { to: '/loans', icon: IndianRupee, label: 'All loans' },
+  { to: '/upload', icon: Upload, label: 'Upload loans' },
   { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-  { to: '/campaigns', icon: Megaphone, label: 'Campaigns' },
-  { to: '/upload', icon: Upload, label: 'Upload CSV' },
   { to: '/analytics', icon: BarChart3, label: 'Analytics' },
 ];
 
@@ -69,8 +72,8 @@ function Nav() {
       <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-4" aria-label="Main">
         <NavLinks items={ASSISTANT} />
         <div>
-          <p className="px-3 pb-2 text-[13px] text-muted-foreground">Collections</p>
-          <NavLinks items={COLLECTIONS} />
+          <p className="px-3 pb-2 text-[13px] text-muted-foreground">Loans</p>
+          <NavLinks items={LOANS} />
         </div>
       </nav>
       {!isSampleData && (

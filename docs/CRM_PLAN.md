@@ -1,6 +1,6 @@
 # Plan: a CRM that runs on phone calls
 
-*19 December 2026. Builds on [PLAN.md](PLAN.md). Nothing here is built yet unless it says so.*
+*19 December 2026. Builds on [PLAN.md](PLAN.md). Phases 0 to 4 are built and tested with sample data. They are not live yet: see [BOLNA_SETUP.md](BOLNA_SETUP.md) for what is left to switch on.*
 
 ## The idea
 
@@ -110,7 +110,7 @@ In order of value for the work involved:
 
 | Change | Why |
 |---|---|
-| `matters`: add `type` (loan, complaint, lead, general), `stage`, `priority`, `due_at`, `source`, `details` (JSON) | One table runs every case. `details` holds fields only one type needs, such as complaint category |
+| `matters`: add `type` (complaint, lead, general; loans have their own table), `stage`, `priority`, `due_at`, `source`, `details` (JSON) | One table runs every case. `details` holds fields only one type needs, such as complaint category |
 | `loans`: `contact_id`, `loan_account` (unique), amount, due date, bucket, status | Today a loan exists only as a call row, so repeat calls cannot be grouped |
 | `calls`: add `loan_id`, `contact_id` | Links collections calls to the loan and person |
 | `contacts`: add `do_not_call` | Checked on the server before every call |

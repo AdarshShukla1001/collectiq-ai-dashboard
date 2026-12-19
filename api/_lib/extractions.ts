@@ -1,3 +1,5 @@
+import { COMPLAINT_CATEGORIES, type Priority } from './case-rules.js';
+
 const OUTCOMES = ['ptp_confirmed', 'disputed', 'callback_requested', 'escalate', 'no_answer', 'failed'];
 
 // How each agent's extractions are grouped in Bolna.
@@ -64,11 +66,15 @@ export function readExtractions(extractedData: unknown) {
     outcome: OUTCOMES.includes(outcome) ? outcome : null,
     ptpDate: parseDate(answer(extractedData, COLLECTIONS, 'ptp_date')),
     ptpAmount: parseAmount(answer(extractedData, COLLECTIONS, 'ptp_amount')),
+    doNotCall: answer(extractedData, COLLECTIONS, 'do_not_call').toLowerCase() === 'yes',
   };
 }
 
 const CALLER_TYPES = ['customer', 'investor', 'candidate', 'vendor', 'sales_spam', 'personal', 'unclear'];
 const URGENCIES = ['urgent', 'today', 'can_wait', 'unclear'];
+const CASE_TYPES = ['complaint', 'lead', 'other'];
+const SEVERITIES = ['urgent', 'normal', 'low'];
+const SCORES = ['hot', 'warm', 'cold'];
 const RESULTS = ['done', 'partly', 'refused', 'call_back_later', 'unclear'];
 
 /** A meeting time given in India time. Midnight stands for "a day was given, but no time". */
@@ -118,5 +124,20 @@ export function readAssistantExtractions(extractedData: unknown) {
       request: text('meeting_request'),
       at: parseMeetingTime(text('meeting_time') ?? ''),
     },
+    caseType: choice('case_type', CASE_TYPES),
+    complaint: {
+      category: choice('complaint_category', COMPLAINT_CATEGORIES),
+      severity: choice('severity', SEVERITIES) as Priority | null,
+      /** What the customer said when asked whether it is solved. */
+      solved: choice('problem_solved', ['yes', 'no']),
+    },
+    lead: {
+      need: text('lead_need'),
+      amount: text('lead_amount'),
+      timing: text('lead_timing'),
+      score: choice('lead_score', SCORES),
+      reason: text('lead_score_reason'),
+    },
+    doNotCall: choice('do_not_call', ['yes']) === 'yes',
   };
 }

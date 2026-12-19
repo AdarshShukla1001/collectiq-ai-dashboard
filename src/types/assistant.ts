@@ -1,4 +1,6 @@
-export type Relationship = 'customer' | 'investor' | 'candidate' | 'vendor' | 'personal' | 'other';
+import type { CaseType, Priority } from '../../api/_lib/case-rules';
+
+export type Relationship = 'customer' | 'lead' | 'investor' | 'candidate' | 'vendor' | 'personal' | 'other';
 
 export interface Contact {
   id: string;
@@ -7,6 +9,7 @@ export interface Contact {
   company: string | null;
   relationship: Relationship;
   notes: string | null;
+  do_not_call: boolean;
   created_at: string;
 }
 
@@ -38,6 +41,7 @@ export interface AssistantCall {
   created_at: string;
   matter_id: string | null;
   campaign_id: string | null;
+  purpose: 'check_solved' | null;
 }
 
 export type ItemKind = 'payment' | 'draft' | 'task' | 'meeting' | 'promise';
@@ -58,13 +62,25 @@ export interface Item {
   created_at: string;
   updated_at: string;
   matter_id: string | null;
+  purpose: 'check_solved' | null;
 }
 
-/** One thing in progress with one person. Its status is worked out in lib/matters. */
+/** A case: one thing in progress with one person. The rules are in api/_lib/case-rules. */
 export interface Matter {
   id: string;
   contact_id: string | null;
   title: string;
+  type: CaseType;
+  stage: string;
+  priority: Priority;
+  due_at: string | null;
+  source: 'call' | 'form' | 'csv' | 'loan';
+  loan_id: string | null;
+  loan_call_id: string | null;
+  details: {
+    category?: string; wants?: string | null; reopened?: number;
+    need?: string | null; amount?: string | null; timing?: string | null; score?: string | null; reason?: string | null;
+  };
   closed_at: string | null;
   created_at: string;
 }
@@ -77,7 +93,9 @@ export interface CallCampaign {
   name: string;
   goal: string;
   questions: string[];
+  type: 'general' | 'lead' | 'feedback';
   status: CampaignStatus;
+  last_error: string | null;
   created_at: string;
 }
 
@@ -86,9 +104,27 @@ export interface CampaignContact {
   contact_id: string;
 }
 
+export type LoanStatus = 'due' | 'promised' | 'paid' | 'disputed';
+
+export interface Loan {
+  id: string;
+  contact_id: string | null;
+  loan_account: string;
+  borrower_name: string;
+  overdue_amount: number;
+  due_date: string;
+  bucket: string | null;
+  status: LoanStatus;
+  promised_date: string | null;
+  promised_amount: number | null;
+  paid_at: string | null;
+  created_at: string;
+}
+
 /** A payment promised on a collections campaign call. Shown on Today, but managed in Collections. */
 export interface CollectionsPromise {
   id: string;
+  loan_id?: string | null;
   borrower_name: string;
   ptp_amount: number | null;
   ptp_date: string | null;

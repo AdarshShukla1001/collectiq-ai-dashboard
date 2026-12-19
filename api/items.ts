@@ -6,11 +6,12 @@ import {
   readContact,
   RequestError,
 } from './_lib/assistant.js'
+import { noteCallAbout, SOLVED_QUESTION } from './_lib/cases.js'
 import { signedInPost } from './_lib/handler.js'
+import { ACTIVE as UNDER_WAY, giveUpLostAssistantCalls } from './_lib/lost-calls.js'
 import { supabase } from './_lib/supabase.js'
 
 const ACTIVE = ['open', 'approved']
-const UNDER_WAY = ['queued', 'ringing', 'in_progress']
 
 /** Moves an item to a new status, but only from one of `from`. False if it had already moved. */
 async function move(id: string, from: string[], to: string, fields: Record<string, unknown> = {}) {
@@ -71,7 +72,8 @@ async function approve(id: string, body: Record<string, unknown>) {
   const goal =
     cleanText(body.title, 'Goal', 600) ??
     (item.kind === 'promise' ? `Check whether this happened as promised: ${item.title}` : item.title)
-  const questions = cleanQuestions(body.questions)
+  let questions = cleanQuestions(body.questions)
+  if (item.purpose === 'check_solved' && questions.length === 0) questions = [SOLVED_QUESTION]
   const contact = await readContact(
     body.contact_id || body.name || body.phone ? body : { contact_id: item.contact_id }
   )
@@ -90,7 +92,9 @@ async function approve(id: string, body: Record<string, unknown>) {
       questions,
       sourceItemId: id,
       matterId: item.matter_id,
+      purpose: item.purpose,
     })
+    if (item.matter_id) await noteCallAbout(item.matter_id, item.purpose === 'check_solved')
     return { call_id: callId, unsure }
   } catch (failure) {
     await move(id, ['approved'], 'open')
@@ -99,6 +103,7 @@ async function approve(id: string, body: Record<string, unknown>) {
 }
 
 async function reopen(id: string) {
+  await giveUpLostAssistantCalls('source_item_id', id)
   const { data: calls, error } = await supabase
     .from('assistant_calls')
     .select('id, bolna_call_id')
@@ -112,7 +117,8 @@ async function reopen(id: string) {
   for (const call of calls) {
     await supabase.from('assistant_calls').update({ status: 'failed' }).eq('id', call.id)
   }
-  return move(id, ['approved', 'done', 'dismissed', 'broken'], 'open')
+  // Already open again when its only call was lost.
+  return move(id, ['open', 'approved', 'done', 'dismissed', 'broken'], 'open')
 }
 
 /** Approve, keep, edit, dismiss, complete, mark as not kept (promises) or reopen one item. */

@@ -7,14 +7,14 @@ import {
   PhoneCall,
 } from 'lucide-react';
 
-import { fetchCall, triggerCall as startCall } from '@/lib/supabase';
+import { fetchCall, supabase, triggerCall as startCall } from '@/lib/supabase';
 
 import { Section } from '@/components/assistant/Section';
 import { Transcript } from '@/components/assistant/Transcript';
 import { StatusChip } from '@/components/ui/StatusChip';
 
 import {
-  formatINR,
+  formatRupees,
   formatPhone,
   formatDate,
   formatDuration,
@@ -43,19 +43,19 @@ export function CallDetailPage() {
     useState(false);
 
   useEffect(() => {
-    async function load() {
-      if (!id) return;
-
-      setLoading(true);
-
-      const data = await fetchCall(id);
-
-      setCall(data);
-
+    if (!id) return;
+    const load = async () => {
+      setCall(await fetchCall(id));
       setLoading(false);
-    }
-
-    load();
+    };
+    void load();
+    // The status and result appear here as the call goes on.
+    const channel = supabase.channel(`call-${id}`)
+      .on('postgres_changes', { event: 'UPDATE', schema: 'public', table: 'calls', filter: `id=eq.${id}` }, () => void load())
+      .subscribe();
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, [id]);
 
   // Trigger AI Call
@@ -67,7 +67,8 @@ export function CallDetailPage() {
   
       const result = await startCall(call.id);
   
-      if (result.success) toast.success('Calling now');
+      if (result.success && result.unsure) toast.warning('Bolna did not confirm this call. Check whether the phone rang before trying again');
+      else if (result.success) toast.success('Calling now');
       else toast.error(result.error || 'The call could not be placed');
     } catch (error) {
       console.error(error);
@@ -140,7 +141,7 @@ export function CallDetailPage() {
         }}
         onClick={() =>
           navigate(
-            `/campaigns/${call.campaign_id}`
+            call.campaign_id ? `/campaigns/${call.campaign_id}` : '/campaigns'
           )
         }
       >
@@ -211,7 +212,7 @@ export function CallDetailPage() {
               <div className="flex items-center gap-2">
                 <button
                   onClick={triggerCall}
-                  disabled={triggering}
+                  disabled={triggering || call.status === 'calling'}
                   className="flex items-center gap-2 px-3 py-2 rounded-md text-[12px] font-semibold transition-all hover:opacity-90 disabled:opacity-50"
                   style={{
                     backgroundColor:
@@ -285,7 +286,7 @@ export function CallDetailPage() {
                       "'IBM Plex Mono', monospace",
                   }}
                 >
-                  {formatINR(
+                  {formatRupees(
                     call.borrower
                       ?.overdue_amount || 0
                   )}
@@ -329,7 +330,7 @@ export function CallDetailPage() {
               <p className="font-medium">{call.outcome ? outcomeLabel(call.outcome) : 'No result yet'}</p>
               {(call.ptp_amount || call.ptp_date) && (
                 <p>
-                  Promised {call.ptp_amount ? formatINR(call.ptp_amount) : 'a payment'}
+                  Promised {call.ptp_amount ? formatRupees(call.ptp_amount) : 'a payment'}
                   {call.ptp_date && ` by ${formatDate(call.ptp_date)}`}
                 </p>
               )}

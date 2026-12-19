@@ -28,6 +28,9 @@ export function formatINR(amount: number): string {
   }
 }
 
+// The exact amount: 125000 → "₹1,25,000"
+export const formatRupees = (amount: number) => `₹${Number(amount).toLocaleString('en-IN')}`;
+
 // Format duration: 154 → "2m 34s"
 export function formatDuration(seconds: number | null): string {
   if (!seconds || isNaN(seconds)) return '—';
@@ -108,6 +111,7 @@ export function statusLabel(status: string): string {
     'completed': 'Completed',
     'failed': 'Failed',
     'no_answer': 'No Answer',
+    'skipped': 'Skipped',
     'draft': 'Draft',
     'running': 'Running',
     'paused': 'Paused',

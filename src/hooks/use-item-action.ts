@@ -8,6 +8,7 @@ const CONFIRMATIONS: Partial<Record<ItemAction, string>> = {
   keep: 'Moved to your tasks',
   edit: 'Saved',
   dismiss: 'Dismissed',
+  broken: 'Marked as not kept',
   reopen: 'Put back',
 };
 
@@ -29,7 +30,7 @@ export function useItemAction(item: Item) {
       toast.warning('Bolna did not confirm this call. Check whether the phone rang before trying again');
     } else if (action !== 'approve') {
       toast.success(message ?? CONFIRMATIONS[action] ?? 'Done', {
-        action: ['done', 'dismiss', 'keep'].includes(action)
+        action: ['done', 'dismiss', 'keep', 'broken'].includes(action)
           ? { label: 'Undo', onClick: () => void updateItem(item.id, 'reopen').then(refresh) }
           : undefined,
       });

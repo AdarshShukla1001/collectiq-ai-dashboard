@@ -1,4 +1,7 @@
-import { findOrAddContact, isUuid, startMatter } from './assistant.js'
+import { findOrAddContact, isUuid, startMatter, type CaseFields } from './assistant.js'
+import { advancePeopleCampaign, advanceQuietly } from './campaigns.js'
+import { isFinished, leadStageAfterCall, solveBy } from './case-rules.js'
+import { check, findOpenCase, moveCase, readCase, type Case } from './cases.js'
 import { readAssistantExtractions } from './extractions.js'
 import { normalizePhone } from './phone.js'
 import { supabase } from './supabase.js'
@@ -16,7 +19,9 @@ export interface BolnaExecution {
   user_number?: string | null
   initiated_at?: string | null
   telephony_data?: { call_type?: string; from_number?: string; to_number?: string } | null
-  context_details?: { recipient_data?: { assistant_call_id?: unknown } | null } | null
+  context_details?: {
+    recipient_data?: { assistant_call_id?: unknown; loan_call_id?: unknown; loan_call_attempt?: unknown } | null
+  } | null
 }
 
 // Progress reports, with the statuses each may follow. Late ones never move a call backwards.
@@ -44,12 +49,6 @@ export function isAssistantAgent(agentId: unknown): boolean {
     typeof agentId === 'string' &&
     [process.env.BOLNA_FRONT_DESK_AGENT_ID, process.env.BOLNA_ERRAND_AGENT_ID].includes(agentId)
   )
-}
-
-/** Throws when a query failed, so Bolna sees an error instead of a lost call. */
-function check<T>(result: { data: T; error: { message: string } | null }): T {
-  if (result.error) throw new Error(result.error.message)
-  return result.data
 }
 
 /** Finds the saved call, or saves it now: nobody tells the app about an incoming call first. */
@@ -108,12 +107,31 @@ async function findNextPerson(name: string | null, caller: { id: string; name: s
   return matches && matches.length === 1 ? matches[0].id : null
 }
 
+type Found = ReturnType<typeof readAssistantExtractions>
+
+/** What kind of case a call is about, from what was learned on it. */
+function caseFields(found: Found): CaseFields {
+  if (found.caseType === 'complaint') {
+    const priority = found.complaint.severity ?? (found.urgency === 'urgent' ? 'urgent' : 'normal')
+    return {
+      type: 'complaint', stage: 'new', priority, due_at: solveBy(priority),
+      details: { category: found.complaint.category ?? 'other' },
+    }
+  }
+  return found.caseType === 'lead' ? { type: 'lead', stage: 'new' } : {}
+}
+
 /**
- * Gives a call a matter, starting one if it has none. Two reports racing each other
- * agree on one matter: the loser removes its own.
+ * Gives a call a matter: one already open about the same thing, or a new one. Two reports
+ * racing each other agree on one matter: the loser removes its own.
  */
-async function claimMatter(callId: string, title: string, contactId: string | null): Promise<string> {
-  const matterId = await startMatter(title, contactId)
+async function claimMatter(callId: string, title: string, contactId: string | null, found: Found, inbound: boolean): Promise<string> {
+  // Only a caller can open a complaint or lead. On our own calls the case is already known.
+  const fields = inbound ? caseFields(found) : {}
+  const open = contactId && (fields.type === 'complaint' || fields.type === 'lead')
+    ? await findOpenCase(contactId, fields.type, found.complaint.category)
+    : null
+  const matterId = open?.id ?? (await startMatter(title, contactId, fields))
   const claimed = check(
     await supabase
       .from('assistant_calls')
@@ -121,11 +139,58 @@ async function claimMatter(callId: string, title: string, contactId: string | nu
       .eq('id', callId)
       .is('matter_id', null)
       .select('id')
-  )
-  if (claimed.length > 0) return matterId
-  check(await supabase.from('matters').delete().eq('id', matterId))
-  const call = check(await supabase.from('assistant_calls').select('matter_id').eq('id', callId).single())
-  return call.matter_id
+  )!
+  if (claimed.length > 0) {
+    // Someone calling again because it became urgent moves their complaint up.
+    if (open && fields.priority === 'urgent' && open.priority !== 'urgent') {
+      check(await supabase.from('matters').update({ priority: 'urgent', due_at: fields.due_at }).eq('id', open.id))
+    }
+    return matterId
+  }
+  if (!open) check(await supabase.from('matters').delete().eq('id', matterId))
+  return check(await supabase.from('assistant_calls').select('matter_id').eq('id', callId).single())!.matter_id
+}
+
+interface Step {
+  title: string
+  /** Left out when the step is about whoever the AI named. */
+  contactId?: string | null
+  status?: 'open' | 'approved'
+  due_at?: string
+  purpose?: 'check_solved'
+}
+
+/** Moves a complaint or lead on after a conversation. Returns the next step it needs, if any. */
+async function updateCase(matter: Case, found: Found, call: { purpose: string | null }, contact: { id: string; name: string } | null): Promise<Step | null> {
+  const who = contact?.name ?? 'them'
+  if (matter.type === 'complaint' && call.purpose === 'check_solved' && !isFinished(matter.stage)) {
+    if (found.complaint.solved === 'yes') {
+      await moveCase(matter, 'solved')
+      return null
+    }
+    if (found.complaint.solved === 'no') {
+      await moveCase(matter, 'working', { reopened: Number(matter.details.reopened ?? 0) + 1 })
+      return { title: found.nextStep ?? `${who} says it is not solved. Find another answer: ${matter.title}`, contactId: found.nextStep ? undefined : null }
+    }
+    return { title: `Ask ${who} again whether this is solved: ${matter.title}`, contactId: contact?.id ?? null, purpose: 'check_solved' }
+  }
+
+  if (matter.type === 'lead' && !isFinished(matter.stage) && (!matter.contact_id || matter.contact_id === contact?.id)) {
+    const { need, amount, timing, score, reason } = found.lead
+    const meeting = Boolean(found.meeting.request || found.meeting.at)
+    // A call that did not mention something must not erase what is known.
+    const learned = Object.fromEntries(Object.entries({ need, amount, timing, score, reason }).filter(([, value]) => value !== null))
+    await moveCase(matter, leadStageAfterCall(matter.stage, { need, score, meeting }), learned)
+    if (found.doNotCall) return null
+    if (score === 'cold') {
+      return {
+        title: `Check in with ${who} again`, contactId: contact?.id ?? null, status: 'approved',
+        due_at: new Date(Date.now() + 30 * 86_400_000).toISOString(),
+      }
+    }
+    if (score === 'hot' && !meeting && !found.nextStep) return { title: `Call ${who} and fix a meeting`, contactId: contact?.id ?? null }
+  }
+  return null
 }
 
 interface LoopBack {
@@ -133,6 +198,7 @@ interface LoopBack {
   task: string
   draftTitle: string
   draft: string
+  purpose: 'check_solved' | null
 }
 
 /**
@@ -141,8 +207,8 @@ interface LoopBack {
  */
 async function loopBack(matterId: string | null, calledId: string | null, answer: string | null) {
   if (!matterId || !answer) return null
-  const matter = check(await supabase.from('matters').select('contact_id').eq('id', matterId).maybeSingle())
-  if (!matter?.contact_id || matter.contact_id === calledId) return null
+  const matter = await readCase(matterId)
+  if (!matter?.contact_id || matter.contact_id === calledId || isFinished(matter.stage)) return null
   const asker = check(await supabase.from('contacts').select('id, name').eq('id', matter.contact_id).maybeSingle())
   if (!asker) return null
   const first = asker.name.split(/\s+/)[0]
@@ -151,6 +217,8 @@ async function loopBack(matterId: string | null, calledId: string | null, answer
     task: `Call ${first} back with the update: ${answer}`,
     draftTitle: `Update for ${asker.name}`,
     draft: `Hi ${first}, an update for you: ${answer}`,
+    // For a complaint, the same call also asks whether the answer solves it.
+    purpose: matter.type === 'complaint' ? 'check_solved' : null,
   } satisfies LoopBack
 }
 
@@ -201,7 +269,7 @@ export async function saveAssistantCall(execution: BolnaExecution): Promise<{ ig
       contact = await findOrAddContact({
         name: found.callerName,
         phone: call.phone,
-        relationship: found.callerType,
+        relationship: found.caseType === 'lead' ? 'lead' : found.callerType,
       })
     }
   }
@@ -214,7 +282,7 @@ export async function saveAssistantCall(execution: BolnaExecution): Promise<{ ig
     : null
   let matterId: string | null = call.matter_id ?? source?.matter_id ?? null
   if (!matterId && found && !isSpam) {
-    matterId = await claimMatter(call.id, found.topic ?? call.goal ?? `Call with ${who ?? 'unknown caller'}`, contact?.id ?? null)
+    matterId = await claimMatter(call.id, found.topic ?? call.goal ?? `Call with ${who ?? 'unknown caller'}`, contact?.id ?? null, found, call.direction === 'inbound')
   }
   if (matterId && contact) {
     check(await supabase.from('matters').update({ contact_id: contact.id }).eq('id', matterId).is('contact_id', null))
@@ -240,14 +308,26 @@ export async function saveAssistantCall(execution: BolnaExecution): Promise<{ ig
       .eq('id', call.id)
   )
 
+  // Only the first full report moves a case, so a repeat cannot undo the founder's changes.
+  const firstReport = call.status !== 'completed'
+  if (found?.doNotCall && contact && firstReport) {
+    check(await supabase.from('contacts').update({ do_not_call: true }).eq('id', contact.id))
+  }
+  const matter = matterId ? await readCase(matterId) : null
+  if (matter?.type === 'complaint' && matter.stage === 'checking' && call.purpose === 'check_solved' && firstReport && finalStatus !== 'completed') {
+    check(await supabase.from('matters').update({ stage: 'working' }).eq('id', matter.id).eq('stage', 'checking'))
+  }
+
   if (found && !isSpam) {
+    const step = matter && firstReport ? await updateCase(matter, found, call, contact) : null
+    const settled = matter?.type === 'complaint' && call.purpose === 'check_solved' && found.complaint.solved === 'yes'
     const name = who ?? 'unknown caller'
     const { payment, meeting } = found
     const nextStep =
       found.nextStep ?? (found.urgency === 'urgent' ? `Call ${who ?? 'this caller'} back about their urgent call` : null)
     const base = { call_id: call.id, contact_id: contact?.id ?? null, matter_id: matterId, status: 'open' }
     const answered = found.answer && (found.result === 'done' || found.result === 'partly') ? found.answer : null
-    const back = call.source_item_id ? await loopBack(matterId, contact?.id ?? null, answered) : null
+    const back = call.source_item_id || matter?.type === 'complaint' ? await loopBack(matterId, contact?.id ?? null, answered) : null
 
     const items = [
       payment.direction && (payment.amount || payment.dueAt)
@@ -266,8 +346,18 @@ export async function saveAssistantCall(execution: BolnaExecution): Promise<{ ig
           ? { ...base, kind: 'draft', title: `Reply to ${name}`, body: found.draftReply }
           : null,
       back
-        ? { ...base, kind: 'task', title: back.task, contact_id: back.contactId }
-        : nextStep
+        ? { ...base, kind: 'task', title: back.task, contact_id: back.contactId, purpose: back.purpose }
+        : step
+          ? {
+              ...base,
+              kind: 'task',
+              title: step.title,
+              status: step.status ?? 'open',
+              due_at: step.due_at ?? null,
+              purpose: step.purpose ?? null,
+              contact_id: step.contactId === undefined ? await findNextPerson(found.nextStepPerson, contact) : step.contactId,
+            }
+        : nextStep && !settled
           ? {
               ...base,
               kind: 'task',
@@ -285,6 +375,8 @@ export async function saveAssistantCall(execution: BolnaExecution): Promise<{ ig
     // One at a time, as each kind fills different columns. Existing items keep the founder's edits.
     for (const item of items) {
       if (!item) continue
+      // Someone who asked not to be called is never suggested as the person to ring.
+      if (found.doNotCall && item.kind === 'task' && item.contact_id === contact?.id) item.contact_id = null
       check(
         await supabase.from('items').upsert(item, { onConflict: 'call_id,kind', ignoreDuplicates: true })
       )
@@ -334,5 +426,7 @@ export async function saveAssistantCall(execution: BolnaExecution): Promise<{ ig
       )
     }
   }
+
+  if (call.campaign_id) await advanceQuietly(() => advancePeopleCampaign(call.campaign_id))
   return { ignored: false }
 }

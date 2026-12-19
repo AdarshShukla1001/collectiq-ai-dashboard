@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { PhoneOutgoing, Plus, X } from 'lucide-react';
+import { PhoneOutgoing } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -7,6 +7,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { NativeSelect } from '@/components/assistant/NativeSelect';
+import { QuestionsField } from '@/components/assistant/QuestionsField';
 import { useAssistant, type CallRequest } from '@/hooks/use-assistant';
 import { startAssistantCall, updateItem } from '@/lib/assistant';
 import { RELATIONSHIPS } from '@/lib/labels';
@@ -52,7 +53,7 @@ export function CallDialog({ request, onClose }: { request: CallRequest; onClose
     };
     const result = item
       ? await updateItem(item.id, 'approve', { ...fields, title: goal })
-      : await startAssistantCall({ ...fields, id: callId, goal });
+      : await startAssistantCall({ ...fields, id: callId, goal, matter_id: request.matterId });
     await finish(result, `Calling ${contact?.name ?? person.name}`);
   };
 
@@ -79,8 +80,8 @@ export function CallDialog({ request, onClose }: { request: CallRequest; onClose
             <NativeSelect id="call-contact" required value={contactId} onChange={(event) => setContactId(event.target.value)}>
               <option value="" disabled>Choose a contact</option>
               {contacts.map((option) => (
-                <option key={option.id} value={option.id}>
-                  {option.name}{option.company ? `, ${option.company}` : ''} ({formatPhone(option.phone)})
+                <option key={option.id} value={option.id} disabled={option.do_not_call}>
+                  {option.name}{option.company ? `, ${option.company}` : ''} ({option.do_not_call ? 'asked not to be called' : formatPhone(option.phone)})
                 </option>
               ))}
               <option value={SOMEONE_NEW}>Someone new</option>
@@ -121,27 +122,7 @@ export function CallDialog({ request, onClose }: { request: CallRequest; onClose
               onChange={(event) => setGoal(event.target.value)} />
           </div>
 
-          <fieldset className="space-y-2">
-            <legend className="mb-2 text-sm font-medium">Questions to ask (optional)</legend>
-            {questions.map((question, index) => (
-              <div key={index} className="flex gap-2">
-                <Input aria-label={`Question ${index + 1}`} maxLength={200} value={question}
-                  placeholder={index === 0 ? 'Which day will it arrive?' : ''}
-                  onChange={(event) => setQuestions(questions.map((old, i) => (i === index ? event.target.value : old)))} />
-                {questions.length > 1 && (
-                  <Button type="button" variant="ghost" size="icon" aria-label={`Remove question ${index + 1}`}
-                    onClick={() => setQuestions(questions.filter((_, i) => i !== index))}>
-                    <X />
-                  </Button>
-                )}
-              </div>
-            ))}
-            {questions.length < 3 && (
-              <Button type="button" variant="ghost" size="sm" onClick={() => setQuestions([...questions, ''])}>
-                <Plus /> Add a question
-              </Button>
-            )}
-          </fieldset>
+          <QuestionsField questions={questions} onChange={setQuestions} />
 
           {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
 

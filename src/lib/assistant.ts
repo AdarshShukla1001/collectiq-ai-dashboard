@@ -1,30 +1,49 @@
 import { normalizePhone } from '../../api/_lib/phone';
-import { postApi, supabase } from '@/lib/supabase';
-import type { AssistantCall, CollectionsPromise, Contact, Item } from '@/types/assistant';
+import { fetchAll, postApi, supabase } from '@/lib/supabase';
+import type { AssistantCall, CallCampaign, CollectionsPromise, Contact, Item, Loan, Matter } from '@/types/assistant';
 
 export interface AssistantData {
   contacts: Contact[];
   calls: AssistantCall[];
   items: Item[];
   promises: CollectionsPromise[];
+  matters: Matter[];
+  loans: Loan[];
+  campaigns: CallCampaign[];
 }
 
 // Enough for weeks of calls; older ones stay in the database.
 const MAX_ROWS = 500;
 
+/** Leaves out promises on loans that were since paid or disputed, and all but the latest per loan. */
+function standing(promises: CollectionsPromise[], loans: Loan[]): CollectionsPromise[] {
+  const status = new Map(loans.map((loan) => [loan.id, loan.status]));
+  const seen = new Set<string>();
+  return promises.filter(({ loan_id }) => {
+    if (!loan_id) return true;
+    if (seen.has(loan_id) || (status.get(loan_id) ?? 'promised') !== 'promised') return false;
+    seen.add(loan_id);
+    return true;
+  });
+}
+
 /** Loads everything the assistant screens show. Throws when any part fails. */
 export async function fetchAssistantData(): Promise<AssistantData> {
   const newest = { ascending: false };
-  const [contacts, calls, items, promises] = await Promise.all([
-    supabase.from('contacts').select('*').order('name', { ascending: true }).limit(MAX_ROWS),
+  const [contacts, loans, results] = await Promise.all([fetchAll<Contact>('contacts'), fetchAll<Loan>('loans'), Promise.all([
     supabase.from('assistant_calls').select('*').order('created_at', newest).limit(MAX_ROWS),
     supabase.from('items').select('*').order('created_at', newest).limit(MAX_ROWS),
-    supabase.from('calls').select('id, borrower_name, ptp_amount, ptp_date, started_at')
+    supabase.from('calls').select('id, loan_id, borrower_name, ptp_amount, ptp_date, started_at')
       .eq('call_outcome', 'ptp_confirmed').order('created_at', newest).limit(MAX_ROWS),
-  ]);
-  const failed = [contacts, calls, items, promises].find((result) => result.error);
+    supabase.from('matters').select('*').order('created_at', newest).limit(MAX_ROWS),
+    supabase.from('call_campaigns').select('*').order('created_at', newest).limit(MAX_ROWS),
+  ])]);
+  const failed = results.find((result) => result.error);
   if (failed?.error) throw new Error(failed.error.message);
-  return { contacts: contacts.data, calls: calls.data, items: items.data, promises: promises.data } as AssistantData;
+  const [calls, items, promises, matters, campaigns] = results.map((result) => result.data);
+  // Every list of people is shown by name.
+  contacts.sort((a, b) => a.name.localeCompare(b.name));
+  return { contacts, calls, items, promises: standing(promises, loans), matters, loans, campaigns } as AssistantData;
 }
 
 /** Runs `onChange` whenever a call or item changes. Returns a function that stops it. */
@@ -33,19 +52,31 @@ export function watchAssistantData(onChange: () => void): () => void {
     .channel('assistant')
     .on('postgres_changes', { event: '*', schema: 'public', table: 'assistant_calls' }, onChange)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'items' }, onChange)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'contacts' }, onChange)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'campaigns' }, onChange)
     .on('postgres_changes', { event: '*', schema: 'public', table: 'calls' }, onChange)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'matters' }, onChange)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'loans' }, onChange)
+    .on('postgres_changes', { event: '*', schema: 'public', table: 'call_campaigns' }, onChange)
     .subscribe();
   return () => {
     supabase.removeChannel(channel);
   };
 }
 
-export type ItemAction = 'approve' | 'keep' | 'edit' | 'dismiss' | 'done' | 'reopen';
+export type ItemAction = 'approve' | 'keep' | 'edit' | 'dismiss' | 'done' | 'broken' | 'reopen';
 
 export const updateItem = (id: string, action: ItemAction, fields: Record<string, unknown> = {}) =>
   postApi('/api/items', { ...fields, id, action });
 
 export const startAssistantCall = (fields: Record<string, unknown>) => postApi('/api/assistant-calls', fields);
+
+/** Stops or allows calls to someone. Returns false when it could not be saved. */
+export async function setDoNotCall(id: string, on: boolean): Promise<boolean> {
+  const { error } = await supabase.from('contacts').update({ do_not_call: on }).eq('id', id);
+  if (error) console.error('Could not save the contact:', error.message);
+  return !error;
+}
 
 /** Saves a contact, or adds one when `id` is null. */
 export async function saveContact(

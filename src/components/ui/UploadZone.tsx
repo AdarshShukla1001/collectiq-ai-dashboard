@@ -30,7 +30,7 @@ export function UploadZone({ onFileAccepted, onError }: UploadZoneProps) {
     if (files.length === 0) return;
 
     const file = files[0];
-    if (file.type !== 'text/csv' && !file.name.endsWith('.csv')) {
+    if (file.type !== 'text/csv' && !file.name.toLowerCase().endsWith('.csv')) {
       onError('Please upload a CSV file only');
       return;
     }
@@ -43,7 +43,9 @@ export function UploadZone({ onFileAccepted, onError }: UploadZoneProps) {
     if (!files || files.length === 0) return;
 
     const file = files[0];
-    if (file.type !== 'text/csv' && !file.name.endsWith('.csv')) {
+    // Lets the same file be chosen again after it is fixed.
+    e.target.value = '';
+    if (file.type !== 'text/csv' && !file.name.toLowerCase().endsWith('.csv')) {
       onError('Please upload a CSV file only');
       return;
     }
@@ -65,6 +67,14 @@ export function UploadZone({ onFileAccepted, onError }: UploadZoneProps) {
       onDragOver={handleDragOver}
       onDragLeave={handleDragLeave}
       onDrop={handleDrop}
+      role="button"
+      tabIndex={0}
+      aria-label="Choose a CSV file"
+      onKeyDown={(event) => {
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        document.getElementById('csv-upload')?.click();
+      }}
       onClick={() => document.getElementById('csv-upload')?.click()}
     >
       <input

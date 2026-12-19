@@ -5,9 +5,10 @@ import { inspectAttr } from 'kimi-plugin-inspect-react'
 import { localApi } from './scripts/local-api.ts'
 
 // https://vite.dev/config/
-export default defineConfig({
+export default defineConfig(({ command }) => ({
   base: './',
-  plugins: [inspectAttr(), react(), localApi()],
+  // inspectAttr writes source file paths into the page, so it stays out of the published app.
+  plugins: [command === 'serve' && inspectAttr(), react(), localApi()],
   server: {
     port: 3000,
   },
@@ -16,4 +17,4 @@ export default defineConfig({
       "@": path.resolve(__dirname, "./src"),
     },
   },
-});
+}));
