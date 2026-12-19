@@ -78,7 +78,7 @@ Open <http://localhost:3000>. Without any keys the app starts with sample data. 
 ## How it works
 
 ```mermaid
-flowchart LR
+flowchart TD
     You([You]) -->|approve a call or<br/>start a campaign| App[React app]
     App --> API[Vercel functions]
     API -->|place the call| Bolna[Bolna voice agents]
