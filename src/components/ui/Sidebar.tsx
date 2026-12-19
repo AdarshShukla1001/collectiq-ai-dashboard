@@ -1,114 +1,133 @@
-import { NavLink } from 'react-router-dom';
-import { LayoutDashboard, Phone, Upload, BarChart3, LogOut } from 'lucide-react';
-import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import { useState } from 'react';
+import { NavLink, useLocation } from 'react-router-dom';
+import { BarChart3, LayoutDashboard, LogOut, Megaphone, Menu, Phone, Sun, Upload, Users, type LucideIcon } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle, SheetTrigger } from '@/components/ui/sheet';
+import { useAssistant } from '@/hooks/use-assistant';
+import { isSampleData, isSupabaseConfigured, showSampleData, supabase } from '@/lib/supabase';
+import { cn } from '@/lib/utils';
 
-export function Sidebar() {
-  const navItems = [
-    { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
-    { to: '/campaigns', icon: Phone, label: 'Campaigns' },
-    { to: '/upload', icon: Upload, label: 'Upload CSV' },
-    { to: '/analytics', icon: BarChart3, label: 'Analytics' },
-  ];
+interface NavItem {
+  to: string;
+  icon: LucideIcon;
+  label: string;
+}
 
+const ASSISTANT: NavItem[] = [
+  { to: '/today', icon: Sun, label: 'Today' },
+  { to: '/assistant-calls', icon: Phone, label: 'Calls' },
+  { to: '/contacts', icon: Users, label: 'Contacts' },
+];
+
+const COLLECTIONS: NavItem[] = [
+  { to: '/dashboard', icon: LayoutDashboard, label: 'Dashboard' },
+  { to: '/campaigns', icon: Megaphone, label: 'Campaigns' },
+  { to: '/upload', icon: Upload, label: 'Upload CSV' },
+  { to: '/analytics', icon: BarChart3, label: 'Analytics' },
+];
+
+function Logo() {
   return (
-    <aside
-      className="fixed left-0 top-0 h-full flex flex-col"
-      style={{
-        width: '220px',
-        backgroundColor: '#111318',
-        borderRight: '1px solid #242830',
-        zIndex: 50,
-      }}
-    >
-      {/* Logo */}
-      <div
-        className="flex items-center gap-3 px-5 h-16"
-        style={{ borderBottom: '1px solid #242830' }}
-      >
-        <div
-          className="w-8 h-8 rounded-lg flex items-center justify-center"
-          style={{ backgroundColor: '#00E5A0' }}
-        >
-          <Phone className="w-4 h-4 text-black" />
-        </div>
-        <span
-          className="font-bold text-lg tracking-tight"
-          style={{ color: '#E8EAF0', fontFamily: "'DM Sans', sans-serif" }}
-        >
-          CollectIQ
-        </span>
-      </div>
+    <span className="flex items-center gap-3">
+      <span className="flex size-8 items-center justify-center rounded-lg bg-primary text-primary-foreground">
+        <Phone className="size-4" aria-hidden />
+      </span>
+      <span className="text-lg font-bold tracking-tight">CollectIQ</span>
+    </span>
+  );
+}
 
-      {/* Nav */}
-      <nav className="flex-1 px-3 py-4 space-y-1">
-        {navItems.map((item) => (
-          <NavLink
-            key={item.to}
-            to={item.to}
+function NavLinks({ items }: { items: NavItem[] }) {
+  const { data } = useAssistant();
+  const waiting = data?.items.filter((item) => item.kind === 'task' && item.status === 'open').length ?? 0;
+  return (
+    <ul className="space-y-1">
+      {items.map(({ to, icon: Icon, label }) => (
+        <li key={to}>
+          <NavLink to={to}
             className={({ isActive }) =>
-              `flex items-center gap-3 px-3 py-2.5 rounded-md text-[13px] font-medium transition-all duration-100 ${
-                isActive ? 'text-[#E8EAF0]' : 'text-[#8A8F9E] hover:text-[#E8EAF0] hover:bg-[#1A1E26]'
-              }`
-            }
-            style={({ isActive }) =>
-              isActive
-                ? {
-                    backgroundColor: '#1A1E26',
-                    borderLeft: '2px solid #00E5A0',
-                    color: '#E8EAF0',
-                    fontFamily: "'DM Sans', sans-serif",
-                  }
-                : {}
-            }
-          >
-            {({ isActive }) => (
-              <>
-                <item.icon
-                  className="w-4 h-4"
-                  style={{
-                    color: isActive ? '#00E5A0' : '#8A8F9E',
-                  }}
-                />
-                <span>{item.label}</span>
-              </>
+              cn('flex items-center gap-3 rounded-md px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground',
+                isActive && 'bg-accent text-foreground [&>svg]:text-primary')
+            }>
+            <Icon className="size-4" aria-hidden />
+            {label}
+            {to === '/today' && waiting > 0 && (
+              <span className="ml-auto rounded-full bg-primary px-1.5 text-xs font-semibold leading-5 text-primary-foreground" aria-label={`${waiting} waiting for you`}>
+                {waiting}
+              </span>
             )}
           </NavLink>
-        ))}
-      </nav>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
-      {/* Bottom section */}
-      <div
-        className="px-3 py-4"
-        style={{ borderTop: '1px solid #242830' }}
-      >
-        <div className="flex items-center gap-3 px-3 py-2">
-          <div
-            className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-semibold"
-            style={{ backgroundColor: '#1A1E26', color: '#00E5A0' }}
-          >
-            A
-          </div>
-          <div className="flex flex-col">
-            <span className="text-[12px] font-medium" style={{ color: '#E8EAF0' }}>
-              Admin User
-            </span>
-            <span className="text-[11px]" style={{ color: '#4E5464' }}>
-              Operations
-            </span>
-          </div>
-          {isSupabaseConfigured && (
-            <button
-              type="button"
-              aria-label="Sign out"
-              title="Sign out"
-              className="ml-auto p-1.5 rounded hover:bg-[#1A1E26]"
-              onClick={() => supabase.auth.signOut()}
-            >
-              <LogOut className="w-4 h-4" style={{ color: '#8A8F9E' }} />
-            </button>
-          )}
+function Nav() {
+  return (
+    <>
+      <nav className="flex-1 space-y-6 overflow-y-auto px-3 py-4" aria-label="Main">
+        <NavLinks items={ASSISTANT} />
+        <div>
+          <p className="px-3 pb-2 text-[13px] text-muted-foreground">Collections</p>
+          <NavLinks items={COLLECTIONS} />
         </div>
-      </div>
-    </aside>
+      </nav>
+      {!isSampleData && (
+        <div className="space-y-1 border-t p-3">
+          <Button variant="ghost" size="sm" className="w-full justify-start text-muted-foreground" onClick={() => showSampleData(true)}>
+            <Sun /> Show sample data
+          </Button>
+          <Button variant="ghost" size="sm" className="w-full justify-start text-muted-foreground" onClick={() => void supabase.auth.signOut()}>
+            <LogOut /> Sign out
+          </Button>
+        </div>
+      )}
+    </>
+  );
+}
+
+/** Navigation: a sidebar on wide screens, a top bar with a menu on phones. */
+export function Sidebar() {
+  const { pathname } = useLocation();
+  // Remembers where the menu was opened, so moving to another screen closes it.
+  const [openAt, setOpenAt] = useState<string | null>(null);
+
+  return (
+    <>
+      <aside className="hidden w-[220px] shrink-0 flex-col border-r bg-card md:flex">
+        <div className="flex h-16 items-center border-b px-5"><Logo /></div>
+        <Nav />
+      </aside>
+
+      <header className="flex h-14 shrink-0 items-center justify-between border-b bg-card px-4 md:hidden">
+        <Logo />
+        <Sheet open={openAt === pathname} onOpenChange={(open) => setOpenAt(open ? pathname : null)}>
+          <SheetTrigger asChild>
+            <Button variant="ghost" size="icon" aria-label="Open menu"><Menu /></Button>
+          </SheetTrigger>
+          <SheetContent side="left" className="w-[260px] gap-0 bg-card p-0">
+            <SheetHeader className="h-14 justify-center border-b px-5 py-0">
+              <SheetTitle asChild><div><Logo /></div></SheetTitle>
+              <SheetDescription className="sr-only">Move between screens</SheetDescription>
+            </SheetHeader>
+            <Nav />
+          </SheetContent>
+        </Sheet>
+      </header>
+    </>
+  );
+}
+
+/** Makes sure nobody mistakes the made-up calls for real ones. */
+export function SampleDataBanner() {
+  if (!isSampleData) return null;
+  return (
+    <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b bg-info/15 px-4 py-2 text-center text-[13px]">
+      <span>Sample data. These people and calls are made up, and no phone will ring.</span>
+      {isSupabaseConfigured && (
+        <button type="button" className="font-medium underline underline-offset-4" onClick={() => showSampleData(false)}>Use my account</button>
+      )}
+    </div>
   );
 }

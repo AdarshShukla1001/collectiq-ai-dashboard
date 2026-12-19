@@ -36,6 +36,7 @@ export interface Call {
   ptp_date: string | null;
   ptp_amount: number | null;
   transcript: string | null;
+  summary?: string | null;
   duration_seconds: number | null;
   started_at: string | null;
   ended_at: string | null;

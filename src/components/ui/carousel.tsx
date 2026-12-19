@@ -93,6 +93,7 @@ function Carousel({
 
   React.useEffect(() => {
     if (!api) return
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- reads the carousel's starting position
     onSelect(api)
     api.on("reInit", onSelect)
     api.on("select", onSelect)

@@ -9,14 +9,19 @@ import {
 
 import { fetchCall, triggerCall as startCall } from '@/lib/supabase';
 
+import { Section } from '@/components/assistant/Section';
+import { Transcript } from '@/components/assistant/Transcript';
 import { StatusChip } from '@/components/ui/StatusChip';
 
 import {
   formatINR,
   formatPhone,
   formatDate,
+  formatDuration,
+  outcomeLabel,
 } from '@/lib/utils';
 
+import { toast } from 'sonner';
 import type { CallWithBorrower } from '@/types';
 
 export function CallDetailPage() {
@@ -62,15 +67,12 @@ export function CallDetailPage() {
   
       const result = await startCall(call.id);
   
-      alert(
-        result.success
-          ? 'AI call triggered successfully!'
-          : result.error || 'Failed to trigger AI call'
-      );
+      if (result.success) toast.success('Calling now');
+      else toast.error(result.error || 'The call could not be placed');
     } catch (error) {
       console.error(error);
   
-      alert('Something went wrong');
+      toast.error('The call could not be placed');
     } finally {
       setTriggering(false);
     }
@@ -80,14 +82,14 @@ export function CallDetailPage() {
       <div className="max-w-5xl mx-auto space-y-6">
         <div className="skeleton-shimmer h-8 w-64 rounded" />
 
-        <div className="grid grid-cols-5 gap-6">
-          <div className="col-span-3 space-y-4">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
+          <div className="space-y-4 lg:col-span-3">
             <div className="skeleton-shimmer h-40 rounded-lg" />
 
             <div className="skeleton-shimmer h-32 rounded-lg" />
           </div>
 
-          <div className="col-span-2">
+          <div className="lg:col-span-2">
             <div className="skeleton-shimmer h-80 rounded-lg" />
           </div>
         </div>
@@ -100,7 +102,7 @@ export function CallDetailPage() {
       <div className="flex flex-col items-center justify-center h-full">
         <Phone
           className="w-10 h-10 mb-3"
-          style={{ color: '#4E5464' }}
+          style={{ color: '#7A8090' }}
         />
 
         <p
@@ -146,9 +148,9 @@ export function CallDetailPage() {
         Back to campaign
       </button>
 
-      <div className="grid grid-cols-5 gap-6">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
         {/* Left Column */}
-        <div className="col-span-3 space-y-4">
+        <div className="space-y-4 lg:col-span-3">
           {/* Borrower Info Card */}
           <div
             className="rounded-lg p-5"
@@ -193,7 +195,7 @@ export function CallDetailPage() {
                   <p
                     className="text-[12px]"
                     style={{
-                      color: '#4E5464',
+                      color: '#7A8090',
                       fontFamily:
                         "'IBM Plex Mono', monospace",
                     }}
@@ -246,7 +248,7 @@ export function CallDetailPage() {
                 <p
                   className="text-[10px] uppercase tracking-wider mb-1"
                   style={{
-                    color: '#4E5464',
+                    color: '#7A8090',
                   }}
                 >
                   Loan Account
@@ -269,7 +271,7 @@ export function CallDetailPage() {
                 <p
                   className="text-[10px] uppercase tracking-wider mb-1"
                   style={{
-                    color: '#4E5464',
+                    color: '#7A8090',
                   }}
                 >
                   Overdue Amount
@@ -294,7 +296,7 @@ export function CallDetailPage() {
                 <p
                   className="text-[10px] uppercase tracking-wider mb-1"
                   style={{
-                    color: '#4E5464',
+                    color: '#7A8090',
                   }}
                 >
                   Due Date
@@ -319,9 +321,30 @@ export function CallDetailPage() {
             </div>
           </div>
 
-          {/* Rest of your original file remains EXACTLY SAME */}
+        </div>
+
+        <div className="space-y-4 lg:col-span-2">
+          <Section title="Result">
+            <div className="space-y-3 px-5 py-4 text-sm">
+              <p className="font-medium">{call.outcome ? outcomeLabel(call.outcome) : 'No result yet'}</p>
+              {(call.ptp_amount || call.ptp_date) && (
+                <p>
+                  Promised {call.ptp_amount ? formatINR(call.ptp_amount) : 'a payment'}
+                  {call.ptp_date && ` by ${formatDate(call.ptp_date)}`}
+                </p>
+              )}
+              {call.summary && <p className="leading-relaxed text-muted-foreground">{call.summary}</p>}
+              {call.duration_seconds ? <p className="text-muted-foreground">{formatDuration(call.duration_seconds)} on the phone</p> : null}
+            </div>
+          </Section>
         </div>
       </div>
+
+      <Section title="Transcript">
+        <div className="px-5 py-5">
+          <Transcript text={call.transcript} name={call.borrower?.name || 'Borrower'} />
+        </div>
+      </Section>
     </div>
   );
 }

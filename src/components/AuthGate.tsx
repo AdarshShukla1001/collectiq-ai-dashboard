@@ -1,17 +1,17 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import type { Session } from '@supabase/supabase-js';
-import { isSupabaseConfigured, supabase } from '@/lib/supabase';
+import { isSampleData, showSampleData, supabase } from '@/lib/supabase';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 
-/** Shows the sign-in form until someone signs in. Demo mode (no keys) is not gated. */
+/** Shows the sign-in form until someone signs in. Sample data is not gated. */
 export function AuthGate({ children }: { children: ReactNode }) {
   // undefined = still checking for a saved session
   const [session, setSession] = useState<Session | null | undefined>(undefined);
 
   useEffect(() => {
-    if (!isSupabaseConfigured) return;
+    if (isSampleData) return;
     // Fires immediately with the saved session, then on every sign-in and sign-out.
     const { data } = supabase.auth.onAuthStateChange(
       (_event: string, next: Session | null) => setSession(next)
@@ -19,7 +19,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     return () => data.subscription.unsubscribe();
   }, []);
 
-  if (!isSupabaseConfigured || session) return <>{children}</>;
+  if (isSampleData || session) return <>{children}</>;
   if (session === undefined) return null;
   return <SignInForm />;
 }
@@ -66,6 +66,9 @@ function SignInForm() {
         <Button type="submit" disabled={submitting} className="w-full hover:opacity-90"
           style={{ backgroundColor: '#00E5A0', color: '#000' }}>
           {submitting ? 'Signing in…' : 'Sign in'}
+        </Button>
+        <Button type="button" variant="ghost" className="w-full" onClick={() => showSampleData(true)}>
+          Look around with sample data
         </Button>
       </form>
     </main>

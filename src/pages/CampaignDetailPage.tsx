@@ -251,13 +251,13 @@ export function CampaignDetailPage() {
               <div className="flex items-center gap-2">
                 <h1 className="text-[20px] font-bold" style={{ color: '#E8EAF0', fontFamily: "'DM Sans', sans-serif" }}>{campaign?.name || 'Campaign'}</h1>
                 <button className="p-1 rounded opacity-0 hover:opacity-100 transition-opacity" onClick={() => { setEditName(campaign?.name || ''); setIsEditingName(true); }}>
-                  <Edit2 className="w-3.5 h-3.5" style={{ color: '#4E5464' }} />
+                  <Edit2 className="w-3.5 h-3.5" style={{ color: '#7A8090' }} />
                 </button>
               </div>
             )}
             <div className="flex items-center gap-2 mt-1">
               {campaign && <StatusChip status={campaign.status} size="sm" />}
-              <span className="text-[12px]" style={{ color: '#4E5464', fontFamily: "'IBM Plex Mono', monospace" }}>
+              <span className="text-[12px]" style={{ color: '#7A8090', fontFamily: "'IBM Plex Mono', monospace" }}>
                 Created {campaign ? formatDate(campaign.created_at) : ''}
               </span>
             </div>
@@ -281,7 +281,7 @@ export function CampaignDetailPage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard label="Total Accounts" value={campaign?.total_accounts?.toString() || '0'} icon={Phone} loading={loading} />
         <MetricCard label="Queued" value={queuedCount.toString()} icon={Phone} loading={loading} />
         <MetricCard label="Completed" value={completedCount.toString()} delta={`${metrics?.avg_duration_seconds ? Math.round(metrics.avg_duration_seconds) : 0}s avg`} deltaPositive={true} icon={TrendingUp} loading={loading} />
@@ -291,7 +291,7 @@ export function CampaignDetailPage() {
       {/* Filters */}
       <div className="flex items-center gap-3 flex-wrap">
         <div className="flex items-center gap-2 px-3 py-2 rounded-md flex-1 max-w-xs" style={{ backgroundColor: '#111318', border: '1px solid #242830' }}>
-          <Search className="w-3.5 h-3.5 flex-shrink-0" style={{ color: '#4E5464' }} />
+          <Search className="w-3.5 h-3.5 flex-shrink-0" style={{ color: '#7A8090' }} />
           <input type="text" placeholder="Search by name or phone..." value={filters.search}
             onChange={(e) => setFilters({ ...filters, search: e.target.value })}
             className="bg-transparent outline-none text-[12px] w-full" style={{ color: '#E8EAF0', fontFamily: "'DM Sans', sans-serif" }} />

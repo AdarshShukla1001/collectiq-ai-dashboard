@@ -95,7 +95,7 @@ export function DashboardPage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard
           label="Total Calls Today"
           value={metrics.callsToday.toString()}
@@ -131,11 +131,11 @@ export function DashboardPage() {
       </div>
 
       {/* Charts */}
-      <div className="grid grid-cols-5 gap-4">
-        <div className="col-span-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+        <div className="lg:col-span-3">
           <CallVolumeBar data={volumeData} loading={loading} />
         </div>
-        <div className="col-span-2">
+        <div className="lg:col-span-2">
           <OutcomeDonut data={outcomeData} loading={loading} />
         </div>
       </div>
@@ -176,7 +176,7 @@ export function DashboardPage() {
           </div>
         ) : campaigns.length === 0 ? (
           <div className="flex flex-col items-center py-10">
-            <p className="text-[13px]" style={{ color: '#4E5464' }}>
+            <p className="text-[13px]" style={{ color: '#7A8090' }}>
               No campaigns yet
             </p>
             <button
@@ -199,7 +199,7 @@ export function DashboardPage() {
                   key={header}
                   className="text-[11px] font-semibold uppercase tracking-wider"
                   style={{
-                    color: '#4E5464',
+                    color: '#7A8090',
                     fontFamily: "'DM Sans', sans-serif",
                     width: i === 0 ? '30%' : i === 5 ? '60px' : '18%',
                   }}

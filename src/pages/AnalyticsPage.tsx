@@ -67,7 +67,7 @@ export function AnalyticsPage() {
       </div>
 
       {/* KPI Cards */}
-      <div className="grid grid-cols-4 gap-4">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard
           label="Total Calls"
           value={metrics.totalCalls.toString()}
@@ -106,11 +106,11 @@ export function AnalyticsPage() {
       </div>
 
       {/* Charts */}
-      <div className="grid grid-cols-5 gap-4">
-        <div className="col-span-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-5">
+        <div className="lg:col-span-3">
           <CallVolumeBar data={volumeData} loading={loading} />
         </div>
-        <div className="col-span-2">
+        <div className="lg:col-span-2">
           <OutcomeDonut data={outcomeData} loading={loading} />
         </div>
       </div>

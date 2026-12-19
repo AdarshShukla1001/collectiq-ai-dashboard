@@ -1,6 +1,6 @@
 # Plan: founder call assistant
 
-*19 December 2026. Nothing in this plan is built yet, except where it says "works today".*
+*19 December 2026. Phases 1 to 4 and caller recognition are built, and tested without real calls. Still open: the steps under "What you need to do", and the rest of phase 5.*
 
 ## Goal
 

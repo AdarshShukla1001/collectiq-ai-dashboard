@@ -1,12 +1,13 @@
 const OUTCOMES = ['ptp_confirmed', 'disputed', 'callback_requested', 'escalate', 'no_answer', 'failed'];
 
-// The category the collections agent's extractions are grouped under in Bolna.
-const CATEGORY = 'Collections';
+// How each agent's extractions are grouped in Bolna.
+const COLLECTIONS = 'Collections';
+const ASSISTANT = 'Assistant';
 
 /** The answer to one extraction, or '' when it was skipped, failed or left blank. */
-function answer(extractedData: unknown, name: string): string {
+function answer(extractedData: unknown, category: string, name: string): string {
   const categories = extractedData as Record<string, Record<string, Record<string, unknown>>> | null | undefined;
-  const result = categories?.[CATEGORY]?.[name];
+  const result = categories?.[category]?.[name];
   // Bolna: a missing status means completed; any other status means not answered.
   if (!result || (result.status ?? 'completed') !== 'completed') return '';
   return String(result.objective ?? result.subjective ?? '').trim();
@@ -42,7 +43,8 @@ function parseDate(value: string): string | null {
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(iso) ? iso : null;
 }
 
-function parseAmount(value: string): number | null {
+/** The one rupee amount in some text. Null when there is none, or more than one. */
+export function parseAmount(value: string): number | null {
   const number = '(\\d[\\d,]*(?:\\.\\d+)?)';
   // Trailing words such as "45 thousand rupees" do not match, rather than being read as 45.
   const found = new RegExp(`^${number}$`).test(value)
@@ -57,10 +59,64 @@ function parseAmount(value: string): number | null {
  * Anything unrecognised ("Unclear", "NA", a malformed date) becomes null.
  */
 export function readExtractions(extractedData: unknown) {
-  const outcome = answer(extractedData, 'call_outcome').toLowerCase();
+  const outcome = answer(extractedData, COLLECTIONS, 'call_outcome').toLowerCase();
   return {
     outcome: OUTCOMES.includes(outcome) ? outcome : null,
-    ptpDate: parseDate(answer(extractedData, 'ptp_date')),
-    ptpAmount: parseAmount(answer(extractedData, 'ptp_amount')),
+    ptpDate: parseDate(answer(extractedData, COLLECTIONS, 'ptp_date')),
+    ptpAmount: parseAmount(answer(extractedData, COLLECTIONS, 'ptp_amount')),
+  };
+}
+
+const CALLER_TYPES = ['customer', 'investor', 'candidate', 'vendor', 'sales_spam', 'personal', 'unclear'];
+const URGENCIES = ['urgent', 'today', 'can_wait', 'unclear'];
+const RESULTS = ['done', 'partly', 'refused', 'call_back_later', 'unclear'];
+
+/** A meeting time given in India time. Midnight stands for "a day was given, but no time". */
+function parseMeetingTime(value: string): string | null {
+  const date = parseDate(value);
+  if (!date) return null;
+  const time = value.match(/(?:T|\s)([01]\d|2[0-3]):([0-5]\d)/);
+  return `${date}T${time ? `${time[1]}:${time[2]}` : '00:00'}:00+05:30`;
+}
+
+/** Reads what the front desk and errand agents learned. Missing answers become null. */
+export function readAssistantExtractions(extractedData: unknown) {
+  const text = (name: string) => {
+    const value = answer(extractedData, ASSISTANT, name);
+    return /^(?:na|n\/a|none|null|unknown|unclear|not[_ ]specified)?\.?$/i.test(value) ? null : value;
+  };
+  const choice = (name: string, options: string[]) => {
+    const value = answer(extractedData, ASSISTANT, name).toLowerCase();
+    return options.includes(value) ? value : null;
+  };
+  const dueDate = parseDate(text('payment_due_date') ?? '');
+  const promiseDate = parseDate(text('promise_date') ?? '');
+
+  return {
+    callerName: text('caller_name'),
+    callerType: choice('caller_type', CALLER_TYPES),
+    urgency: choice('urgency', URGENCIES),
+    result: choice('errand_result', RESULTS),
+    answer: text('errand_answer'),
+    payment: {
+      direction: choice('payment_direction', ['collect', 'pay']),
+      amount: parseAmount(text('payment_amount') ?? ''),
+      // Due until the end of that day in India.
+      dueAt: dueDate && `${dueDate}T23:59:00+05:30`,
+    },
+    // A short name for what the call is about, used as the matter's title.
+    topic: text('matter_title'),
+    // Something the person said they would do, with the day they gave.
+    promise: {
+      text: text('promise'),
+      dueAt: promiseDate && `${promiseDate}T23:59:00+05:30`,
+    },
+    nextStep: text('next_step'),
+    nextStepPerson: text('next_step_person'),
+    draftReply: text('draft_reply'),
+    meeting: {
+      request: text('meeting_request'),
+      at: parseMeetingTime(text('meeting_time') ?? ''),
+    },
   };
 }

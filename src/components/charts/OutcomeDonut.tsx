@@ -73,7 +73,7 @@ export function OutcomeDonut({ data, loading }: OutcomeDonutProps) {
             </span>
             <span
               className="text-[10px] uppercase tracking-wider"
-              style={{ color: '#4E5464', fontFamily: "'DM Sans', sans-serif" }}
+              style={{ color: '#7A8090', fontFamily: "'DM Sans', sans-serif" }}
             >
               Total
             </span>

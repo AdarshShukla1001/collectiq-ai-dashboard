@@ -22,7 +22,7 @@ export function CallVolumeBar({ data, loading }: CallVolumeBarProps) {
             <div
               key={i}
               className="skeleton-shimmer flex-1 rounded-t"
-              style={{ height: `${30 + Math.random() * 60}%` }}
+              style={{ height: `${30 + ((i * 37) % 60)}%` }}
             />
           ))}
         </div>
@@ -58,7 +58,7 @@ export function CallVolumeBar({ data, loading }: CallVolumeBarProps) {
             axisLine={{ stroke: '#242830' }}
             tickLine={false}
             tick={{
-              fill: '#4E5464',
+              fill: '#7A8090',
               fontSize: 11,
               fontFamily: "'IBM Plex Mono', monospace",
             }}
@@ -67,7 +67,7 @@ export function CallVolumeBar({ data, loading }: CallVolumeBarProps) {
             axisLine={false}
             tickLine={false}
             tick={{
-              fill: '#4E5464',
+              fill: '#7A8090',
               fontSize: 11,
               fontFamily: "'IBM Plex Mono', monospace",
             }}

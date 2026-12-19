@@ -48,6 +48,31 @@ Collections managers upload a borrower CSV, launch a campaign, and watch the sys
 
 ---
 
+## Founder Assistant
+
+An AI assistant that makes and answers calls for a founder, then turns each call into payments, drafts, tasks and meetings. The plan behind it is in [docs/PLAN.md](docs/PLAN.md).
+
+| Screen | What it is for |
+|---|---|
+| **Today** | A short summary, steps waiting for approval, payments, drafts, tasks and meetings |
+| **Calls** | Every assistant call with its answer and transcript. **New call** starts one |
+| **Contacts** | People, their details and past calls |
+| **Collections** | The existing dashboard, campaigns, upload and analytics |
+
+**Try it without calling anyone:** choose **Show sample data** in the sidebar, or **Look around with sample data** on the sign-in page. Nothing is saved and no phone rings.
+
+Three Bolna agents share one webhook, which tells them apart by `agent_id`:
+
+| Agent | Environment variable | Job |
+|---|---|---|
+| Collections | `BOLNA_AGENT_ID` | Payment reminder campaigns |
+| Founder Assistant - Errand | `BOLNA_ERRAND_AGENT_ID` | Calls someone with a goal and up to three questions |
+| Founder Assistant - Front Desk | `BOLNA_FRONT_DESK_AGENT_ID` | Answers incoming calls |
+
+In Bolna, each agent needs the webhook URL and the `x-webhook-secret` header. To let the front desk recognise callers, choose **Use your internal APIs** as its inbound data source, with the URL `https://<your-app>/api/inbound-context` and `INBOUND_CONTEXT_TOKEN` as the bearer token.
+
+---
+
 ## Architecture
 
 CollectIQ is built on an event-driven, serverless architecture. Supabase acts as both the relational data store (PostgreSQL) and the real-time messaging layer (WAL replication over WebSockets), eliminating polling entirely.
@@ -194,6 +219,8 @@ erDiagram
     campaigns ||--o{ calls : "contains"
 ```
 
+The founder assistant has its own tables: `contacts`, `assistant_calls` (one row per call in or out) and `items` (payments, drafts, tasks and meetings, at most one of each kind per call).
+
 ### Schema Notes
 
 - **`campaigns`** — Batch-level collection runs. Metrics (`ptp_count`, `connect_rate`, etc.) are updated incrementally as calls complete.
@@ -261,6 +288,16 @@ Directly dials one borrower. Used by supervisors for urgent escalations or call 
   }
 }
 ```
+
+---
+
+### Founder assistant endpoints
+
+| Endpoint | Access | Job |
+|---|---|---|
+| `POST /api/assistant-calls` | Signed in | Makes a call. Takes `id` (a new UUID), `goal`, `questions`, and `contact_id` or `name` and `phone` |
+| `POST /api/items` | Signed in | Takes `id` and `action`: `approve`, `keep`, `edit`, `dismiss`, `done` or `reopen`. Approving twice places one call |
+| `GET /api/inbound-context` | Bearer token | Tells Bolna who is calling, from `contact_number` |
 
 ---
 
@@ -355,6 +392,9 @@ SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI...
 BOLNA_API_KEY=bn-your-bolna-api-key
 BOLNA_AGENT_ID=your-voice-agent-uuid
 BOLNA_WEBHOOK_SECRET=your-shared-webhook-secret-token
+BOLNA_ERRAND_AGENT_ID=your-errand-agent-uuid
+BOLNA_FRONT_DESK_AGENT_ID=your-front-desk-agent-uuid
+INBOUND_CONTEXT_TOKEN=a-long-random-value
 ```
 
 > [!WARNING]
@@ -363,11 +403,12 @@ BOLNA_WEBHOOK_SECRET=your-shared-webhook-secret-token
 ### 4. Start the Development Server
 
 ```bash
-# Recommended — runs Vite + Vercel Serverless Functions together
-vercel dev
-
-# Vite only (no API endpoints)
+# Runs the app and its API endpoints together
 npm run dev
+
+# Checks
+npm test
+npm run lint
 ```
 
 Vite is configured to run on **port 3000** (`vite.config.ts`).

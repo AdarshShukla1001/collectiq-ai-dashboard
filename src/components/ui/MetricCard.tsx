@@ -11,29 +11,17 @@ interface MetricCardProps {
 }
 
 export function MetricCard({ label, value, delta, deltaPositive, icon: Icon, loading }: MetricCardProps) {
-  const [displayValue, setDisplayValue] = useState('0');
-  const valueRef = useRef<HTMLDivElement>(null);
+  // Set only while the number counts up; otherwise the value itself is shown.
+  const [frame, setFrame] = useState<string | null>(null);
   const hasAnimated = useRef(false);
 
   useEffect(() => {
-    if (loading || hasAnimated.current) {
-      setDisplayValue(value);
-      return;
-    }
-
     const numericMatch = value.match(/[\d,.]+/);
-    if (!numericMatch) {
-      setDisplayValue(value);
-      return;
-    }
+    if (loading || hasAnimated.current || !numericMatch) return;
 
     const numericStr = numericMatch[0].replace(/,/g, '');
     const targetNum = parseFloat(numericStr);
-    
-    if (isNaN(targetNum)) {
-      setDisplayValue(value);
-      return;
-    }
+    if (isNaN(targetNum)) return;
 
     const prefix = value.substring(0, value.indexOf(numericMatch[0]));
     const suffix = value.substring(value.indexOf(numericMatch[0]) + numericMatch[0].length);
@@ -59,17 +47,20 @@ export function MetricCard({ label, value, delta, deltaPositive, icon: Icon, loa
         formatted = Math.round(current).toString();
       }
       
-      setDisplayValue(`${prefix}${formatted}${suffix}`);
-      
       if (progress < 1) {
-        requestAnimationFrame(animate);
+        setFrame(`${prefix}${formatted}${suffix}`);
+        request = requestAnimationFrame(animate);
       } else {
-        setDisplayValue(value);
+        setFrame(null);
         hasAnimated.current = true;
       }
     }
 
-    requestAnimationFrame(animate);
+    let request = requestAnimationFrame(animate);
+    return () => {
+      cancelAnimationFrame(request);
+      setFrame(null);
+    };
   }, [value, loading]);
 
   if (loading) {
@@ -108,19 +99,18 @@ export function MetricCard({ label, value, delta, deltaPositive, icon: Icon, loa
           {label}
         </span>
         {Icon && (
-          <Icon className="w-4 h-4" style={{ color: '#4E5464' }} />
+          <Icon className="w-4 h-4" style={{ color: '#7A8090' }} />
         )}
       </div>
       
       <div
-        ref={valueRef}
         className="text-[28px] font-semibold tracking-tight"
         style={{
           fontFamily: "'IBM Plex Mono', monospace",
           color: '#E8EAF0',
         }}
       >
-        {displayValue}
+        {frame ?? value}
       </div>
       
       {delta && (

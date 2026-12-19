@@ -24,7 +24,7 @@ export function CallTable({ calls, loading, onRowClick }: CallTableProps) {
   if (loading) {
     return (
       <div
-        className="rounded-lg overflow-hidden"
+        className="rounded-lg overflow-x-auto"
         style={{
           backgroundColor: '#111318',
           border: '1px solid #242830',
@@ -62,11 +62,11 @@ export function CallTable({ calls, loading, onRowClick }: CallTableProps) {
           border: '1px solid #242830',
         }}
       >
-        <Phone className="w-10 h-10 mb-3" style={{ color: '#4E5464' }} />
+        <Phone className="w-10 h-10 mb-3" style={{ color: '#7A8090' }} />
         <p className="text-[14px] font-medium" style={{ color: '#8A8F9E' }}>
           No calls match your filters
         </p>
-        <p className="text-[12px] mt-1" style={{ color: '#4E5464' }}>
+        <p className="text-[12px] mt-1" style={{ color: '#7A8090' }}>
           Try adjusting your search or filter criteria
         </p>
       </div>
@@ -92,12 +92,12 @@ export function CallTable({ calls, loading, onRowClick }: CallTableProps) {
     failed: { bg: 'rgba(255, 71, 87, 0.15)', text: '#FF4757' },
     callback_requested: { bg: 'rgba(245, 166, 35, 0.15)', text: '#F5A623' },
     escalate: { bg: 'rgba(167, 139, 250, 0.15)', text: '#A78BFA' },
-    no_answer: { bg: 'rgba(78, 84, 100, 0.15)', text: '#4E5464' },
+    no_answer: { bg: 'rgba(78, 84, 100, 0.15)', text: '#7A8090' },
   };
 
   return (
     <div
-      className="rounded-lg overflow-hidden"
+      className="rounded-lg overflow-x-auto"
       style={{
         backgroundColor: '#111318',
         border: '1px solid #242830',
@@ -105,7 +105,7 @@ export function CallTable({ calls, loading, onRowClick }: CallTableProps) {
     >
       {/* Header */}
       <div
-        className="flex items-center px-5"
+        className="flex min-w-max items-center px-5"
         style={{
           borderBottom: '1px solid #242830',
           backgroundColor: '#1A1E26',
@@ -119,7 +119,7 @@ export function CallTable({ calls, loading, onRowClick }: CallTableProps) {
             style={{
               width: col.width,
               minWidth: col.width,
-              color: '#4E5464',
+              color: '#7A8090',
               fontFamily: "'DM Sans', sans-serif",
             }}
           >
@@ -132,7 +132,7 @@ export function CallTable({ calls, loading, onRowClick }: CallTableProps) {
       {calls.map((call, index) => (
         <div
           key={call.id}
-          className="flex items-center px-5 cursor-pointer transition-all duration-100 group"
+          className="flex min-w-max items-center px-5 cursor-pointer transition-all duration-100 group"
           style={{
             height: '48px',
             borderBottom: index < calls.length - 1 ? '1px solid #242830' : 'none',
@@ -153,7 +153,7 @@ export function CallTable({ calls, loading, onRowClick }: CallTableProps) {
               className="w-6 h-6 rounded-full flex items-center justify-center flex-shrink-0"
               style={{ backgroundColor: '#1A1E26' }}
             >
-              <User className="w-3 h-3" style={{ color: '#4E5464' }} />
+              <User className="w-3 h-3" style={{ color: '#7A8090' }} />
             </div>
             <span
               className="text-[13px] font-medium truncate"
@@ -225,13 +225,13 @@ export function CallTable({ calls, loading, onRowClick }: CallTableProps) {
                 className="text-[12px] font-medium px-2 py-0.5 rounded"
                 style={{
                   backgroundColor: outcomeColors[call.outcome]?.bg || 'rgba(78, 84, 100, 0.15)',
-                  color: outcomeColors[call.outcome]?.text || '#4E5464',
+                  color: outcomeColors[call.outcome]?.text || '#7A8090',
                 }}
               >
                 {outcomeLabel(call.outcome)}
               </span>
             ) : (
-              <span className="text-[12px]" style={{ color: '#4E5464' }}>—</span>
+              <span className="text-[12px]" style={{ color: '#7A8090' }}>—</span>
             )}
           </div>
 

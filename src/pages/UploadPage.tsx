@@ -46,7 +46,7 @@ export function UploadPage() {
     setStep('creating');
     setProgress(30);
 
-    Papa.parse(file, {
+    Papa.parse<Record<string, string>>(file, {
       header: true,
       skipEmptyLines: true,
       complete: (results) => {
@@ -61,8 +61,8 @@ export function UploadPage() {
         setColumnMapping(detectedMapping);
 
         const parsedRows: BorrowerRow[] = results.data
-          .filter((row: any) => row[detectedMapping.phone] || row.phone)
-          .map((row: any) => ({
+          .filter((row) => row[detectedMapping.phone] || row.phone)
+          .map((row) => ({
             name: row[detectedMapping.name] || row.name || 'Unknown',
             phone: String(row[detectedMapping.phone] || row.phone || '').trim(),
             loan_account: row[detectedMapping.loan_account] || row.loan_account || '',
@@ -115,7 +115,7 @@ export function UploadPage() {
 
     setProgress(60);
 
-    const calls: any[] = rows.map((row) => ({
+    const calls = rows.map((row) => ({
       campaign_id: campaign.id,
       borrower_name: row.name,
       phone_number: row.phone,
@@ -251,7 +251,7 @@ Priya Sharma,9123456789,LN2024002,18500,2024-11-10,english,0-30`}
                   >
                     {col.field}
                   </span>
-                  <span className="text-[11px]" style={{ color: '#4E5464' }}>
+                  <span className="text-[11px]" style={{ color: '#7A8090' }}>
                     {col.desc}
                   </span>
                   {col.required && (
@@ -281,13 +281,13 @@ Priya Sharma,9123456789,LN2024002,18500,2024-11-10,english,0-30`}
           {/* Stats */}
           <div className="grid grid-cols-3 gap-4">
             <div className="rounded-lg p-4" style={{ backgroundColor: '#111318', border: '1px solid #242830' }}>
-              <p className="text-[11px] uppercase tracking-wider" style={{ color: '#4E5464' }}>Total Accounts</p>
+              <p className="text-[11px] uppercase tracking-wider" style={{ color: '#7A8090' }}>Total Accounts</p>
               <p className="text-[22px] font-semibold mt-1" style={{ fontFamily: "'IBM Plex Mono', monospace", color: '#E8EAF0' }}>
                 {rows.length}
               </p>
             </div>
             <div className="rounded-lg p-4" style={{ backgroundColor: '#111318', border: '1px solid #242830' }}>
-              <p className="text-[11px] uppercase tracking-wider" style={{ color: '#4E5464' }}>Total Overdue</p>
+              <p className="text-[11px] uppercase tracking-wider" style={{ color: '#7A8090' }}>Total Overdue</p>
               <p className="text-[22px] font-semibold mt-1" style={{ fontFamily: "'IBM Plex Mono', monospace", color: '#00E5A0' }}>
                 {formatINR(totalOverdue)}
               </p>
@@ -299,7 +299,7 @@ Priya Sharma,9123456789,LN2024002,18500,2024-11-10,english,0-30`}
                 border: `1px solid ${errorCount > 0 ? 'rgba(255, 71, 87, 0.2)' : '#242830'}`,
               }}
             >
-              <p className="text-[11px] uppercase tracking-wider" style={{ color: '#4E5464' }}>Errors</p>
+              <p className="text-[11px] uppercase tracking-wider" style={{ color: '#7A8090' }}>Errors</p>
               <p
                 className="text-[22px] font-semibold mt-1"
                 style={{
@@ -325,7 +325,7 @@ Priya Sharma,9123456789,LN2024002,18500,2024-11-10,english,0-30`}
                     <span className="text-[11px] font-medium" style={{ color: '#8A8F9E', fontFamily: "'IBM Plex Mono', monospace" }}>
                       {field}
                     </span>
-                    <span className="text-[11px]" style={{ color: '#4E5464' }}>→ {header}</span>
+                    <span className="text-[11px]" style={{ color: '#7A8090' }}>→ {header}</span>
                   </div>
                 ))}
               </div>
@@ -338,7 +338,7 @@ Priya Sharma,9123456789,LN2024002,18500,2024-11-10,english,0-30`}
               <h4 className="text-[13px] font-semibold" style={{ color: '#E8EAF0', fontFamily: "'DM Sans', sans-serif" }}>
                 Preview (first 5 rows)
               </h4>
-              <span className="text-[11px]" style={{ color: '#4E5464' }}>Showing 5 of {rows.length}</span>
+              <span className="text-[11px]" style={{ color: '#7A8090' }}>Showing 5 of {rows.length}</span>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full">
@@ -348,7 +348,7 @@ Priya Sharma,9123456789,LN2024002,18500,2024-11-10,english,0-30`}
                       <th
                         key={h}
                         className="text-left text-[11px] font-semibold uppercase tracking-wider px-4 py-2"
-                        style={{ color: '#4E5464', fontFamily: "'DM Sans', sans-serif" }}
+                        style={{ color: '#7A8090', fontFamily: "'DM Sans', sans-serif" }}
                       >
                         {h}
                       </th>

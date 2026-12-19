@@ -19,6 +19,13 @@ export async function isSignedIn(
   return !error && !!data.user
 }
 
+/** Compares two secrets without leaking, through timing, how much of them matched. */
+function sameSecret(received: string, expected: string): boolean {
+  // Hashing gives equal lengths, which timingSafeEqual requires.
+  const digest = (value: string) => createHash('sha256').update(value).digest()
+  return timingSafeEqual(digest(received), digest(expected))
+}
+
 /**
  * True when the request carries BOLNA_WEBHOOK_SECRET in the x-webhook-secret header.
  * Rejects everything while the secret is not configured.
@@ -30,9 +37,16 @@ export function hasWebhookSecret(headers: HeaderBag): boolean {
     console.error('BOLNA_WEBHOOK_SECRET is not set; rejecting webhook')
     return false
   }
-  if (typeof received !== 'string') return false
+  return typeof received === 'string' && sameSecret(received, expected)
+}
 
-  // Hashing gives equal lengths, which timingSafeEqual requires.
-  const digest = (value: string) => createHash('sha256').update(value).digest()
-  return timingSafeEqual(digest(received), digest(expected))
+/** True when the request carries INBOUND_CONTEXT_TOKEN as a bearer token. */
+export function hasInboundToken(headers: HeaderBag): boolean {
+  const expected = process.env.INBOUND_CONTEXT_TOKEN
+  const received = headers.authorization
+  if (!expected) {
+    console.error('INBOUND_CONTEXT_TOKEN is not set; rejecting caller lookup')
+    return false
+  }
+  return typeof received === 'string' && sameSecret(received, `Bearer ${expected}`)
 }

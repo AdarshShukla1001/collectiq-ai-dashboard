@@ -83,7 +83,7 @@ export function UploadZone({ onFileAccepted, onError }: UploadZoneProps) {
           {isDragOver ? (
             <Check className="w-6 h-6" style={{ color: '#00E5A0' }} />
           ) : (
-            <Upload className="w-6 h-6" style={{ color: '#4E5464' }} />
+            <Upload className="w-6 h-6" style={{ color: '#7A8090' }} />
           )}
         </div>
 
@@ -96,7 +96,7 @@ export function UploadZone({ onFileAccepted, onError }: UploadZoneProps) {
           </p>
           <p
             className="text-[12px] mt-1"
-            style={{ color: '#4E5464', fontFamily: "'DM Sans', sans-serif" }}
+            style={{ color: '#7A8090', fontFamily: "'DM Sans', sans-serif" }}
           >
             or click to browse files
           </p>

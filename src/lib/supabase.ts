@@ -1,54 +1,62 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-/* eslint-disable react-hooks/set-state-in-effect */
 import { createClient } from '@supabase/supabase-js';
+import { createSampleClient, sampleApi } from '@/lib/demo';
 import type { Borrower, Campaign, Call, CallWithBorrower, CampaignMetrics } from '@/types';
 
 const supabaseUrl = import.meta.env.VITE_SUPABASE_URL || '';
 const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY || '';
 
-// Create a mock client for demo when no credentials provided
-function createMockClient() {
-  return {
-    from: () => ({
-      select: () => ({
-        eq: () => ({
-          single: () => Promise.resolve({ data: null, error: null }),
-        }),
-        order: () => Promise.resolve({ data: [], error: null }),
-        count: 'exact',
-      }),
-      insert: () => ({
-        select: () => ({
-          single: () => Promise.resolve({ data: null, error: null }),
-        }),
-      }),
-      update: () => ({
-        eq: () => Promise.resolve({ error: null }),
-      }),
-    }),
-    channel: () => ({
-      on: () => ({
-        subscribe: () => ({}),
-      }),
-    }),
-    removeChannel: () => {},
-  } as any;
-}
-
-/** False when no Supabase keys are set; the app then runs as an empty demo. */
+/** False when no Supabase keys are set; the app then always shows sample data. */
 export const isSupabaseConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 
+const SAMPLE_KEY = 'collectiq-sample-data';
+
+/** True while this tab shows sample data instead of the real account. */
+export const isSampleData = !isSupabaseConfigured || sessionStorage.getItem(SAMPLE_KEY) === 'on';
+
+/** Switches this tab between sample data and the real account. */
+export function showSampleData(on: boolean) {
+  if (on) sessionStorage.setItem(SAMPLE_KEY, 'on');
+  else sessionStorage.removeItem(SAMPLE_KEY);
+  window.location.reload();
+}
+
 // Single client instance for the browser
-export const supabase =
-  supabaseUrl && supabaseAnonKey
-    ? createClient(supabaseUrl, supabaseAnonKey, {
-        realtime: {
-          params: {
-            eventsPerSecond: 10,
-          },
+export const supabase = isSampleData
+  ? createSampleClient()
+  : createClient(supabaseUrl, supabaseAnonKey, {
+      realtime: {
+        params: {
+          eventsPerSecond: 10,
         },
-      })
-    : createMockClient();
+      },
+    });
+
+/** Sends a signed-in POST to one of the app's own endpoints. Never throws. */
+export async function postApi(
+  path: string,
+  body: Record<string, unknown>
+): Promise<{ success: boolean; error?: string; [key: string]: unknown }> {
+  if (isSampleData) return { success: false, ...(await sampleApi(path, body)) };
+  try {
+    const { data } = await supabase.auth.getSession();
+    const token = data.session?.access_token;
+    const response = await fetch(path, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+    const result = await response.json();
+    return { ...result, success: response.ok && result.success === true };
+  } catch (error) {
+    console.error(`${path} failed:`, error);
+    // `unreachable`: the request may still have gone through, so a retry must reuse its ID.
+    return { success: false, unreachable: true, error: 'Could not reach the server. Check your connection and try again' };
+  }
+}
 
 // Campaign operations
 export async function fetchCampaigns(): Promise<Campaign[]> {
@@ -182,7 +190,7 @@ function toCallWithBorrower(row: any): CallWithBorrower {
 }
 
 export async function createCalls(
-  calls: Omit<Call, 'id' | 'created_at'>[]
+  calls: Record<string, unknown>[]
 ): Promise<Call[]> {
   const { data, error } = await supabase
     .from('calls')
@@ -443,114 +451,6 @@ export async function fetchOutcomeBreakdown(): Promise<
 }
 
 // Trigger call via API
-export async function triggerCall(
-  callId: string
-): Promise<{
-  success: boolean;
-  bolnaCallId?: string;
-  error?: string;
-}> {
-  try {
-    const { data } = await supabase.auth.getSession();
-    const token = data.session?.access_token;
-
-    const response = await fetch(
-      '/api/calls',
-      {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        },
-        body: JSON.stringify({
-          call_id: callId,
-        }),
-      }
-    );
-
-    const result = await response.json();
-
-    return { ...result, success: response.ok && result.success === true };
-  } catch (error) {
-    console.error(
-      'Error triggering call:',
-      error
-    );
-
-    return {
-      success: false,
-      error: 'Failed to trigger call',
-    };
-  }
-}
-
-// Webhook handler
-export async function handleBolnaWebhook(payload: {
-  call_id: string;
-  status: string;
-  duration: number;
-  transcript: string;
-  extracted_data: {
-    outcome: string;
-    ptp_date?: string;
-    ptp_amount?: number;
-  };
-}): Promise<boolean> {
-  try {
-    const { data: callData, error: findError } =
-      await supabase
-        .from('calls')
-        .select('id')
-        .eq(
-          'bolna_call_id',
-          payload.call_id
-        )
-        .single();
-
-    if (findError || !callData) {
-      console.error(
-        'Call not found for bolna_call_id:',
-        payload.call_id
-      );
-
-      return false;
-    }
-
-    const { error: updateError } =
-      await supabase
-        .from('calls')
-        .update({
-          call_status: payload.status,
-          call_outcome:
-            payload.extracted_data.outcome,
-          ptp_date:
-            payload.extracted_data.ptp_date ||
-            null,
-          ptp_amount:
-            payload.extracted_data
-              .ptp_amount || null,
-          transcript: payload.transcript,
-          duration_seconds:
-            payload.duration,
-        })
-        .eq('id', callData.id);
-
-    if (updateError) {
-      console.error(
-        'Error updating call from webhook:',
-        updateError
-      );
-
-      return false;
-    }
-
-    return true;
-  } catch (error) {
-    console.error(
-      'Webhook handler error:',
-      error
-    );
-
-    return false;
-  }
+export function triggerCall(callId: string) {
+  return postApi('/api/calls', { call_id: callId });
 }
